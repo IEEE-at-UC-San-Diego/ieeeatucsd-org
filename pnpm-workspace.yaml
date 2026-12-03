@@ -21,7 +21,6 @@ allowBuilds:
   "@heroui/shared-utils": true
   core-js: true
   esbuild: true
-  puppeteer: true
   sharp: true
 
 overrides:

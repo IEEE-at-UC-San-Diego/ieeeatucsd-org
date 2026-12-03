@@ -19,7 +19,6 @@ const serverExternalPackages = [
 	"@vitejs/plugin-react",
 	"babel-plugin-react-compiler",
 	"convex",
-	"framer-motion",
 	"googleapis",
 	"heic2any",
 	"imapflow",
