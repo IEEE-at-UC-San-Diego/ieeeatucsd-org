@@ -59,10 +59,10 @@ function SignInPage() {
 		signIn();
 	};
 
-	// Avoid flashing the sign-in card while Logto restores an existing session.
-	// Authenticated users see the same stable frame as dashboard routes until the
-	// navigation effect above sends them to their destination.
-	if ((isLoading || isAuthenticated) && !authFailureReason) {
+	// The card is this page. Holding the dashboard shell while Logto reads an
+	// empty session paints the wrong layout, then swaps in the card. A restored
+	// session leaves for the dashboard, and that frame matches the shell.
+	if (isAuthenticated && !authFailureReason) {
 		return <DashboardLoadingShell title="Overview" />;
 	}
 

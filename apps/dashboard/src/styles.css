@@ -18,6 +18,26 @@
   font-display: swap;
 }
 
+/* Sized from these files against Arial and Courier New.
+   Arimo and Cousine are the metric-compatible local faces. */
+@font-face {
+  font-family: 'Geist Sans Fallback';
+  src: local('Arimo'), local('Liberation Sans'), local('Arial');
+  size-adjust: 104.7553%;
+  ascent-override: 95.9379%;
+  descent-override: 28.1609%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Cousine'), local('Liberation Mono'), local('Courier New');
+  size-adjust: 99.9837%;
+  ascent-override: 100.5164%;
+  descent-override: 29.5048%;
+  line-gap-override: 0%;
+}
+
 
 :root {
   color-scheme: light;
@@ -381,8 +401,8 @@
 
 
 @theme inline {
-  --font-sans: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-sans: 'Geist Sans', 'Geist Sans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
