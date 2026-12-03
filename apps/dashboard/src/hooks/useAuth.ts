@@ -69,6 +69,26 @@ const ssrDefaults = {
 const AuthContext = createContext<AuthContextValue>(ssrDefaults);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+	// useLogto() throws unless LogtoProvider is mounted. That provider exists
+	// only after hydration, so the first paint uses the logged-out defaults
+	// and the client hook mounts with it.
+	const [isClient, setIsClient] = useState(false);
+	useEffect(() => {
+		setIsClient(true);
+	}, []);
+
+	if (!isClient) {
+		return createElement(
+			AuthContext.Provider,
+			{ value: ssrDefaults },
+			children,
+		);
+	}
+
+	return createElement(AuthClientProvider, null, children);
+}
+
+function AuthClientProvider({ children }: { children: React.ReactNode }) {
 	const value = useAuthClient();
 
 	return createElement(AuthContext.Provider, { value }, children);

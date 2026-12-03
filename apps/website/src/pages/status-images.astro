@@ -118,6 +118,7 @@ const imageHeight = 150;
         display: block;
         width: 100%;
         height: auto;
+        aspect-ratio: 500 / 150;
         border: 1px solid var(--line);
         border-radius: 0.6rem;
         background: var(--card);
@@ -157,6 +158,7 @@ const imageHeight = 150;
         width: 100%;
         max-width: 500px;
         height: auto;
+        aspect-ratio: 500 / 150;
         border-radius: 0.6rem;
         display: block;
       }
@@ -186,6 +188,8 @@ const imageHeight = 150;
                 <img
                   src={`/api/generate-status-image?status=${status}&width=${imageWidth}&height=${imageHeight}`}
                   alt={`Status progress for ${status}`}
+                  width={imageWidth}
+                  height={imageHeight}
                   class="status-image"
                   loading="lazy"
                 />
@@ -214,6 +218,8 @@ const imageHeight = 150;
           <img
             src={`/api/generate-status-image?status=approved&width=500&height=150`}
             alt="Status progress embedded in email"
+            width="500"
+            height="150"
             loading="lazy"
           />
 

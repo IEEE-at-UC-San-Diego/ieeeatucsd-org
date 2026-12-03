@@ -16,12 +16,15 @@ export const Route = createFileRoute("/callback")({
 	component: CallbackPage,
 });
 
-const isServer = typeof window === "undefined";
-
 function CallbackPage() {
-	// During SSR, Logto hooks are unavailable. Show a loading spinner
-	// and let the client handle the actual callback processing.
-	if (isServer) {
+	// useLogto() is only valid after LogtoProvider mounts, which is post-hydration.
+	// The spinner is the same element the client keeps on screen.
+	const [isClient, setIsClient] = useState(false);
+	useEffect(() => {
+		setIsClient(true);
+	}, []);
+
+	if (!isClient) {
 		return <CallbackLoading />;
 	}
 

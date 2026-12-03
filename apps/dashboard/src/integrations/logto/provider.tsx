@@ -1,6 +1,5 @@
 import { type LogtoConfig, LogtoProvider, UserScope } from "@logto/react";
 import { useEffect, useState } from "react";
-import { DashboardLoadingShell } from "@/components/dashboard/DashboardLoadingShell";
 
 const defaultScopes: string[] = [
 	UserScope.Email,
@@ -44,17 +43,18 @@ export default function AppLogtoProvider({
 }: {
 	children: React.ReactNode;
 }) {
-	// Guard against SSR — @logto/react requires browser APIs (window, localStorage).
-	// During SSR and the first client hydration render, isClient is false.
-	// We must NOT render children without LogtoProvider because they may call useLogto().
-	// Instead, paint the dashboard's stable geometry until the provider is ready.
+	// @logto/react reads window and localStorage, so LogtoProvider mounts after
+	// hydration. The page still has to paint on the server: a dashboard skeleton
+	// here is a different layout from sign-in, privacy, and terms, and the real
+	// page then jumps in when the client takes over. AuthProvider and the
+	// callback route skip useLogto() until this same mount.
 	const [isClient, setIsClient] = useState(false);
 	useEffect(() => {
 		setIsClient(true);
 	}, []);
 
 	if (!isClient) {
-		return <DashboardLoadingShell />;
+		return children;
 	}
 
 	return <LogtoProvider config={logtoConfig}>{children}</LogtoProvider>;
