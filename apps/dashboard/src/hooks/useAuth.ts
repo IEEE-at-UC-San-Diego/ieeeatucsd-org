@@ -78,7 +78,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	if (!isClient) {
-		return createElement(AuthContext.Provider, { value: ssrDefaults }, children);
+		return createElement(
+			AuthContext.Provider,
+			{ value: ssrDefaults },
+			children,
+		);
 	}
 
 	return createElement(AuthClientProvider, null, children);
