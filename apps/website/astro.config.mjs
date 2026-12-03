@@ -15,8 +15,6 @@ import icon from "astro-icon";
 
 import sitemap from "@astrojs/sitemap";
 
-// import AstroPWA from "@vite-pwa/astro";
-
 // During `astro dev`, Vite's module runner inlines SSR modules and chokes on
 // react-dom's CommonJS `server.node.js` ("require is not defined"). Only bundle
 // React into the SSR build for production, where standalone Docker deploys need
