@@ -148,7 +148,9 @@ export function EventDetailModal({
 						<span className="break-words">{event.location}</span>
 					</DetailRow>
 					<DetailRow label="Points">
-						<span className="tabular-nums">{event.pointsToReward}</span>
+						<span className="tabular-nums">
+							{(event.pointsToReward ?? 0).toLocaleString("en-US")}
+						</span>
 					</DetailRow>
 					{event.hasFood && <DetailRow label="Food">Provided</DetailRow>}
 					<DetailRow label="Checked in">

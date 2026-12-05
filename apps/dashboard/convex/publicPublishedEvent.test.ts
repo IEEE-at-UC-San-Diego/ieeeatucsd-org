@@ -104,4 +104,21 @@ describe("PublicPublishedEvent.fromDocument", () => {
       ]),
     );
   });
+
+  it("defaults missing pointsToReward to 0 for legacy published events", () => {
+    const view = PublicPublishedEvent.fromDocument(
+      {
+        _id: "events:legacy",
+        eventName: "Legacy GBM",
+        eventDescription: "General body meeting",
+        location: "Jacobs Hall",
+        startDate: 1_762_000_000_000,
+        endDate: 1_762_003_600_000,
+        published: true,
+      },
+      { attendeeCount: 5, ...calendarMeta },
+    );
+
+    expect(view.pointsToReward).toBe(0);
+  });
 });

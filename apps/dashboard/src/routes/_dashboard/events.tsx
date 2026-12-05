@@ -192,7 +192,7 @@ function EventsPage() {
 		eventCode: event.eventCode,
 		location: event.location,
 		files: event.files || [],
-		pointsToReward: event.pointsToReward,
+		pointsToReward: event.pointsToReward ?? 0,
 		startDate: event.startDate,
 		endDate: event.endDate,
 		published: event.published,

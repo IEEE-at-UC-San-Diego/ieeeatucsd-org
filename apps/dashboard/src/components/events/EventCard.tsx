@@ -116,7 +116,7 @@ export function EventCard({
 					</p>
 					<p>
 						<span className="font-medium tabular-nums text-foreground">
-							{event.pointsToReward.toLocaleString("en-US")} pts
+							{(event.pointsToReward ?? 0).toLocaleString("en-US")} pts
 						</span>
 						{event.hasFood && " · Food provided"}
 					</p>

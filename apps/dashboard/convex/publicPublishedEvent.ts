@@ -1,3 +1,5 @@
+import { EventPoints } from "./eventPoints";
+
 export type PublicEventType =
   | "social"
   | "technical"
@@ -29,8 +31,12 @@ export type PublicPublishedEventSource = {
   hasFood?: boolean;
 };
 
-export type PublicPublishedEventView = PublicPublishedEventSource &
+export type PublicPublishedEventView = Omit<
+  PublicPublishedEventSource,
+  "pointsToReward"
+> &
   PublicCalendarMeta & {
+    pointsToReward: number;
     attendeeCount: number;
   };
 
@@ -52,7 +58,11 @@ export class PublicPublishedEvent {
       eventCode: event.eventCode,
       location: event.location,
       files: event.files,
-      pointsToReward: event.pointsToReward,
+      pointsToReward:
+        typeof event.pointsToReward === "number" &&
+        Number.isFinite(event.pointsToReward)
+          ? event.pointsToReward
+          : EventPoints.DEFAULT,
       startDate: event.startDate,
       endDate: event.endDate,
       published: event.published,
