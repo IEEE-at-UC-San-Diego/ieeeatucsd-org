@@ -4,13 +4,15 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 function TooltipProvider({
-	delayDuration = 0,
+	delayDuration = 350,
+	skipDelayDuration = 300,
 	...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
 	return (
 		<TooltipPrimitive.Provider
 			data-slot="tooltip-provider"
 			delayDuration={delayDuration}
+			skipDelayDuration={skipDelayDuration}
 			{...props}
 		/>
 	);
@@ -30,7 +32,7 @@ function TooltipTrigger({
 
 function TooltipContent({
 	className,
-	sideOffset = 0,
+	sideOffset = 6,
 	children,
 	...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
@@ -40,7 +42,7 @@ function TooltipContent({
 				data-slot="tooltip-content"
 				sideOffset={sideOffset}
 				className={cn(
-					"bg-foreground text-background z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-[6px] px-3 py-1.5 text-xs text-balance shadow-raised",
+					"motion-surface bg-foreground text-background data-[state=delayed-open]:animate-in data-[state=closed]:animate-out data-[state=delayed-open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=delayed-open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=instant-open]:animate-none z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-[6px] px-3 py-1.5 text-xs text-balance shadow-raised ease-[var(--ease-out)] data-[state=delayed-open]:duration-[125ms] data-[state=closed]:duration-[100ms]",
 					className,
 				)}
 				{...props}

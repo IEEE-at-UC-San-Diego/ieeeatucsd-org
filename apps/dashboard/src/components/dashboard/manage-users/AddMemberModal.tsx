@@ -155,7 +155,22 @@ export function AddMemberModal({
 						onClick={handleSubmit}
 						disabled={!selectedMember || loading}
 					>
-						{loading ? "Promoting…" : "Promote User"}
+						<span className="inline-grid place-items-center">
+							<span
+								className={
+									loading ? "invisible [grid-area:1/1]" : "[grid-area:1/1]"
+								}
+							>
+								Promote User
+							</span>
+							<span
+								className={
+									loading ? "[grid-area:1/1]" : "invisible [grid-area:1/1]"
+								}
+							>
+								Promoting…
+							</span>
+						</span>
 					</Button>
 				</div>
 			}
@@ -207,25 +222,35 @@ export function AddMemberModal({
 										key={member._id}
 										onClick={() => setSelectedMember(member)}
 										aria-pressed={selectedMember?._id === member._id}
-										className={`motion-press flex w-full min-h-[52px] items-center justify-between gap-3 p-4 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_84px] ${
+										className={`motion-press flex w-full min-h-[52px] items-center justify-between gap-3 border-l-4 p-4 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_84px] ${
 											selectedMember?._id === member._id
-												? "bg-ds-blue-100 border-l-4 border-l-ds-blue-700"
-												: "active:bg-muted md:hover:bg-muted"
+												? "bg-ds-blue-100 border-l-ds-blue-700"
+												: "border-l-transparent active:bg-muted hover:bg-muted"
 										}`}
 									>
 										<div className="min-w-0">
-											<div className="truncate font-medium text-sm">
+											<div
+												className="truncate font-medium text-sm"
+												title={member.name}
+											>
 												{member.name}
 											</div>
-											<div className="truncate text-xs text-muted-foreground">
+											<div
+												className="truncate text-xs text-muted-foreground"
+												title={member.email}
+											>
 												{member.email}
 											</div>
-											<div className="mt-1">
+											<div className="mt-1 flex flex-wrap items-center gap-1.5">
 												<Badge variant="outline" className="text-xs">
 													{member.role}
 												</Badge>
 												{member.position && (
-													<Badge variant="secondary" className="text-xs ml-2">
+													<Badge
+														variant="secondary"
+														className="max-w-full truncate text-xs"
+														title={member.position}
+													>
 														{member.position}
 													</Badge>
 												)}

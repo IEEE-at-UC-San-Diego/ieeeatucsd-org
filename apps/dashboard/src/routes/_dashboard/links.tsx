@@ -455,9 +455,18 @@ function LinksPage() {
 						))}
 					</div>
 				) : (
-					<div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+					<div className="divide-y overflow-hidden rounded-md border">
 						{[1, 2, 3, 4, 5, 6].map((i) => (
-							<Skeleton key={i} className="h-24 w-full rounded-md" />
+							<div
+								key={i}
+								className="flex items-center justify-between gap-4 px-4 py-3"
+							>
+								<div className="min-w-0 flex-1 space-y-1.5">
+									<Skeleton className="h-5 w-48 max-w-full" />
+									<Skeleton className="h-4 w-72 max-w-full" />
+								</div>
+								<Skeleton className="hidden h-4 w-20 shrink-0 sm:block" />
+							</div>
 						))}
 					</div>
 				)
@@ -516,18 +525,26 @@ function LinksPage() {
 										className="flex min-w-0 flex-1 items-center gap-4"
 									>
 										<div className="min-w-0 flex-1">
-											<p className="flex items-center gap-1.5 truncate font-medium">
-												{link.title}
+											<p className="flex min-w-0 items-center gap-1.5 font-medium">
+												<span className="min-w-0 truncate" title={link.title}>
+													{link.title}
+												</span>
 												<ExternalLink
 													className="h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
 													aria-hidden
 												/>
 											</p>
-											<p className="truncate text-sm text-muted-foreground">
+											<p
+												className="truncate text-sm text-muted-foreground"
+												title={link.description || getLinkDomain(link.url)}
+											>
 												{link.description || getLinkDomain(link.url)}
 											</p>
 										</div>
-										<span className="hidden shrink-0 text-sm text-muted-foreground sm:block">
+										<span
+											className="hidden max-w-[160px] shrink-0 truncate text-sm text-muted-foreground sm:block"
+											title={link.category}
+										>
 											{link.category}
 										</span>
 									</a>
@@ -603,14 +620,19 @@ function LinksPage() {
 							Cancel
 						</Button>
 						<Button
-							className="h-11 sm:h-9"
+							className="relative h-11 sm:h-9"
 							onClick={handleSubmit}
 							disabled={isSubmitting}
 						>
+							<span className={isSubmitting ? "invisible" : undefined}>
+								{editingId ? "Update Link" : "Create Link"}
+							</span>
 							{isSubmitting && (
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<Loader2
+									className="absolute h-4 w-4 animate-spin"
+									aria-hidden="true"
+								/>
 							)}
-							{editingId ? "Update Link" : "Create Link"}
 						</Button>
 					</div>
 				}

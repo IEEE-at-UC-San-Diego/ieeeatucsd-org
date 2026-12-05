@@ -15,7 +15,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthedQuery } from "@/hooks/useAuthedConvex";
-import { formatNumber } from "@/lib/formatters";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import { prefetchAuthedQuery } from "@/lib/prefetch/prefetch";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +79,8 @@ function LeaderboardPage() {
 
 	const totalItems = filteredData?.length || 0;
 	const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
-	const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+	const effectivePage = Math.min(currentPage, Math.max(1, totalPages));
+	const startIndex = (effectivePage - 1) * ITEMS_PER_PAGE;
 	const endIndex = startIndex + ITEMS_PER_PAGE;
 	const paginatedData = filteredData?.slice(startIndex, endIndex);
 
@@ -95,7 +96,7 @@ function LeaderboardPage() {
 
 	const description =
 		currentUserRank >= 0 && currentUserPoints !== undefined
-			? `You’re ${ordinal(currentUserRank + 1)} of ${formatNumber(memberCount)} with ${formatNumber(currentUserPoints)} points.`
+			? `You’re ${ordinal(currentUserRank + 1)} of ${formatNumber(memberCount)} with ${formatNumber(currentUserPoints)} ${pluralize(currentUserPoints, "point")}.`
 			: "Community rankings based on event participation and engagement.";
 
 	const headCell = "px-4 py-2.5 text-xs font-medium text-muted-foreground";
@@ -113,6 +114,7 @@ function LeaderboardPage() {
 							type="search"
 							name="q"
 							autoComplete="off"
+							enterKeyHint="search"
 							placeholder="Search members or majors…"
 							aria-label="Search members or majors"
 							value={searchTerm}
@@ -126,23 +128,36 @@ function LeaderboardPage() {
 			<SummaryStrip
 				loading={loading}
 				items={[
-					{ label: "members", value: memberCount },
+					{
+						label: pluralize(memberCount, "member"),
+						value: formatNumber(memberCount),
+					},
 					{ label: "points earned", value: formatNumber(totalPoints) },
-					{ label: "average per member", value: avgPoints },
+					{ label: "average per member", value: formatNumber(avgPoints) },
 				]}
 			/>
 
 			<section className="overflow-hidden rounded-md border">
 				{loading ? (
-					<div className="divide-y">
-						{[...Array(8)].map((_, i) => (
-							<div key={i} className="flex items-center gap-4 px-4 py-3">
-								<Skeleton className="h-4 w-6 rounded-[4px]" />
-								<Skeleton className="size-8 rounded-full" />
-								<Skeleton className="h-4 w-40 rounded-[4px]" />
-								<Skeleton className="ml-auto h-4 w-16 rounded-[4px]" />
-							</div>
-						))}
+					<div className="overflow-x-auto">
+						<div className="flex items-center border-b px-4 py-2.5 text-xs font-medium text-muted-foreground">
+							<span className="w-16">Rank</span>
+							<span className="flex-1">Member</span>
+							<span className="w-28 text-right">Points</span>
+						</div>
+						<div className="divide-y">
+							{[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+								<div key={i} className="flex items-center gap-4 px-4 py-3">
+									<Skeleton className="h-4 w-6 rounded-[4px]" />
+									<Skeleton className="size-8 shrink-0 rounded-full" />
+									<div className="min-w-0 flex-1 space-y-1.5">
+										<Skeleton className="h-4 w-40 max-w-full rounded-[4px]" />
+										<Skeleton className="h-3 w-24 rounded-[4px]" />
+									</div>
+									<Skeleton className="ml-auto h-4 w-16 shrink-0 rounded-[4px]" />
+								</div>
+							))}
+						</div>
 					</div>
 				) : paginatedData && paginatedData.length > 0 ? (
 					<div className="overflow-x-auto">
@@ -196,26 +211,31 @@ function LeaderboardPage() {
 													{rank + 1}
 												</span>
 											</td>
-											<td className="px-4 py-3">
+											<td className="max-w-[260px] px-4 py-3">
 												<div className="flex items-center gap-3">
 													<Avatar>
 														<AvatarImage src={member.avatar} alt="" />
 														<AvatarFallback>
 															<UserAvatarFallback
 																name={member.name}
-																className="size-8 text-xs"
+																className="size-full text-xs"
 															/>
 														</AvatarFallback>
 													</Avatar>
 													<div className="min-w-0">
-														<p className="truncate text-sm font-medium text-foreground">
-															{member.name}
+														<div className="flex items-center gap-2">
+															<p
+																className="min-w-0 truncate text-sm font-medium text-foreground"
+																title={member.name}
+															>
+																{member.name}
+															</p>
 															{isYou && (
-																<span className="ml-2 text-xs font-normal text-muted-foreground">
+																<span className="shrink-0 text-xs font-normal text-muted-foreground">
 																	You
 																</span>
 															)}
-														</p>
+														</div>
 														<p
 															className="truncate text-xs text-muted-foreground"
 															title={member.major || undefined}
@@ -226,10 +246,10 @@ function LeaderboardPage() {
 												</div>
 											</td>
 											<td className="hidden px-4 py-3 text-center text-sm tabular-nums text-muted-foreground lg:table-cell">
-												{member.graduationYear || "–"}
+												{member.graduationYear || "—"}
 											</td>
 											<td className="hidden px-4 py-3 text-right text-sm tabular-nums text-muted-foreground sm:table-cell">
-												{member.eventsAttended || 0}
+												{formatNumber(member.eventsAttended || 0)}
 											</td>
 											<td className="px-4 py-3 text-right text-sm font-semibold tabular-nums text-foreground">
 												{formatNumber(member.points)}
@@ -256,10 +276,12 @@ function LeaderboardPage() {
 				{totalPages > 1 && (
 					<div className="flex flex-col items-center justify-between gap-3 border-t px-4 py-3 sm:flex-row">
 						<p className="text-xs tabular-nums text-muted-foreground">
-							{startIndex + 1}–{Math.min(endIndex, totalItems)} of {totalItems}
+							{formatNumber(startIndex + 1)}–
+							{formatNumber(Math.min(endIndex, totalItems))} of{" "}
+							{formatNumber(totalItems)}
 						</p>
 						<Pagination
-							currentPage={currentPage}
+							currentPage={effectivePage}
 							totalPages={totalPages}
 							onPageChange={setCurrentPage}
 						/>

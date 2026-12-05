@@ -12,13 +12,17 @@ export function ThemeMeta() {
 		const isDark = resolvedTheme === "dark";
 		const color = isDark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR;
 
-		let meta = document.querySelector('meta[name="theme-color"]');
-		if (!meta) {
-			meta = document.createElement("meta");
+		const metas = document.querySelectorAll('meta[name="theme-color"]');
+		if (metas.length === 0) {
+			const meta = document.createElement("meta");
 			meta.setAttribute("name", "theme-color");
+			meta.setAttribute("content", color);
 			document.head.appendChild(meta);
+		} else {
+			for (const meta of metas) {
+				meta.setAttribute("content", color);
+			}
 		}
-		meta.setAttribute("content", color);
 
 		const statusBar = document.querySelector(
 			'meta[name="apple-mobile-web-app-status-bar-style"]',

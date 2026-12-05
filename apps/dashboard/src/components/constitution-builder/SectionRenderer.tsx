@@ -403,7 +403,8 @@ const SectionRenderer: React.FC<SectionRendererProps> = ({
 					padding: "8px",
 					borderRadius: "4px",
 					border: "2px solid var(--ds-amber-600)",
-					animation: "section-highlight-fade 3s ease-out",
+					transition:
+						"background-color 200ms var(--ease-out), border-color 200ms var(--ease-out)",
 				}),
 			}}
 		>

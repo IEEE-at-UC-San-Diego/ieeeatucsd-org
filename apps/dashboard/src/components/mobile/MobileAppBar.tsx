@@ -38,8 +38,8 @@ export function MobileAppBar({
 	return (
 		<header
 			className={cn(
-				"sticky top-0 z-40 flex h-[calc(3.25rem+env(safe-area-inset-top))] shrink-0 items-end border-b border-transparent bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/75",
-				"pt-[env(safe-area-inset-top)]",
+				"sticky top-0 z-40 flex h-[calc(3.25rem+env(safe-area-inset-top,0px))] shrink-0 items-end border-b border-transparent bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/75",
+				"pt-[env(safe-area-inset-top,0px)]",
 				scrolled && "border-border/60",
 				"motion-safe:transition-[border-color,background-color] motion-safe:duration-200",
 				"[@media(prefers-reduced-transparency:reduce)]:bg-background [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none",

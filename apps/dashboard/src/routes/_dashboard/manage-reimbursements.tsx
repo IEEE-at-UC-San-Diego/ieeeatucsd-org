@@ -1883,9 +1883,6 @@ function ManageReimbursementsPage() {
 							>
 								{getStatusIcon(status)}
 								{status.charAt(0).toUpperCase() + status.slice(1)}
-								{statusFilter.has(status) && (
-									<CheckCircle className="w-3 h-3 ml-1" />
-								)}
 							</Button>
 						),
 					)}
@@ -1991,14 +1988,21 @@ function ManageReimbursementsPage() {
 															handleViewDetails(r);
 														}}
 														className="block font-medium text-foreground text-left truncate max-w-[250px] hover:underline"
+														title={r.title}
 													>
 														{r.title}
 													</button>
-													<div className="text-xs text-muted-foreground">
+													<div
+														className="max-w-[250px] truncate text-xs text-muted-foreground"
+														title={r.submittedByName || r.submittedBy}
+													>
 														{r.submittedByName || r.submittedBy}
 													</div>
 													{r.submittedByZelle && (
-														<div className="text-xs text-tone-info mt-0.5 truncate max-w-[250px]">
+														<div
+															className="text-xs text-tone-info mt-0.5 truncate max-w-[250px]"
+															title={r.submittedByZelle}
+														>
 															Zelle: {r.submittedByZelle}
 														</div>
 													)}
@@ -2034,7 +2038,7 @@ function ManageReimbursementsPage() {
 												</TableCell>
 												<TableCell className="text-right">
 													<div
-														className={`flex items-center justify-end gap-1 transition-opacity duration-200 focus-within:opacity-100 ${
+														className={`flex items-center justify-end gap-1 transition-opacity duration-200 focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
 															isHovered ? "opacity-100" : "opacity-0"
 														}`}
 													>

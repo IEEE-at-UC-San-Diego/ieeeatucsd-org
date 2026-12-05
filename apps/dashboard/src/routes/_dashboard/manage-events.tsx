@@ -1157,7 +1157,7 @@ function ManageEventsPage() {
 							<output
 								id={`${formId}-decline-reason-error`}
 								aria-live="polite"
-								className="block text-xs text-destructive empty:hidden"
+								className="block min-h-4 text-xs text-destructive"
 							>
 								{declineError}
 							</output>
@@ -1174,12 +1174,21 @@ function ManageEventsPage() {
 							<Button
 								type="submit"
 								variant="destructive"
+								className="relative"
 								disabled={isDeclining}
 							>
-								{isDeclining ? (
-									<Loader2 className="h-4 w-4 animate-spin" />
-								) : null}
-								{isDeclining ? "Declining…" : "Decline Event"}
+								<span className={isDeclining ? "invisible" : undefined}>
+									Decline Event
+								</span>
+								{isDeclining && (
+									<span className="absolute inset-0 inline-flex items-center justify-center gap-1.5">
+										<Loader2
+											className="h-4 w-4 animate-spin"
+											aria-hidden="true"
+										/>
+										<span>Declining…</span>
+									</span>
+								)}
 							</Button>
 						</DialogFooter>
 					</form>

@@ -32,11 +32,15 @@ export function SponsorTable({
 	const isMobile = useIsMobile();
 
 	const getSortIcon = (field: string) => {
-		if (sortConfig.field !== field) return null;
+		if (sortConfig.field !== field) {
+			return (
+				<ChevronUp className="size-3 shrink-0 opacity-0" aria-hidden="true" />
+			);
+		}
 		return sortConfig.direction === "asc" ? (
-			<ChevronUp className="size-3" />
+			<ChevronUp className="size-3 shrink-0" aria-hidden="true" />
 		) : (
-			<ChevronDown className="size-3" />
+			<ChevronDown className="size-3 shrink-0" aria-hidden="true" />
 		);
 	};
 
@@ -131,6 +135,7 @@ export function SponsorTable({
 									<span
 										className="block truncate text-sm text-muted-foreground"
 										translate="no"
+										title={sponsor.domain}
 									>
 										{sponsor.domain}
 									</span>

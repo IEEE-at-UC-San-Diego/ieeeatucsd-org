@@ -1,4 +1,5 @@
 import { SummaryStrip } from "@/components/dashboard/SummaryStrip";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import type { UserStats } from "./types";
 
 interface UserStatsCardsProps {
@@ -14,10 +15,16 @@ export function UserStatsCards({
 		<SummaryStrip
 			loading={loading}
 			items={[
-				{ label: "members", value: stats.totalMembers },
-				{ label: "active", value: stats.activeMembers },
-				{ label: "officers", value: stats.officers },
-				{ label: "new this month", value: stats.newThisMonth },
+				{
+					label: pluralize(stats.totalMembers, "member"),
+					value: formatNumber(stats.totalMembers),
+				},
+				{ label: "active", value: formatNumber(stats.activeMembers) },
+				{
+					label: pluralize(stats.officers, "officer"),
+					value: formatNumber(stats.officers),
+				},
+				{ label: "new this month", value: formatNumber(stats.newThisMonth) },
 			]}
 		/>
 	);

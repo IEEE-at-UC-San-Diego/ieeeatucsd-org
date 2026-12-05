@@ -18,8 +18,8 @@ const buttonVariants = cva(
 				secondary:
 					"border border-[var(--ds-gray-alpha-400)] bg-background text-foreground hover:bg-ds-gray-100 hover:border-[var(--ds-gray-alpha-500)] active:bg-ds-gray-200",
 				ghost:
-					"text-foreground hover:bg-[var(--ds-gray-alpha-200)] active:bg-[var(--ds-gray-alpha-300)]",
-				link: "text-tone-link underline-offset-4 hover:underline",
+					"text-foreground hover:bg-[var(--ds-gray-alpha-200)] active:bg-[var(--ds-gray-alpha-300)] disabled:bg-transparent",
+				link: "text-tone-link underline-offset-4 hover:underline disabled:bg-transparent",
 			},
 			size: {
 				default: "h-10 px-2.5 has-[>svg]:px-2",

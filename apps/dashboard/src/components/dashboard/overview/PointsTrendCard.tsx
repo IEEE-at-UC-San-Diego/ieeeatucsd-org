@@ -20,7 +20,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { formatNumber } from "@/lib/formatters";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import { InlineEmpty } from "./InlineEmpty";
 
 export type PointsTrendPoint = {
@@ -64,7 +64,7 @@ function ChartTooltip({ active, payload, label }: Record<string, unknown>) {
 			<p className="mt-0.5 text-base font-semibold leading-5 tabular-nums text-popover-foreground">
 				{value === undefined ? null : formatNumber(value)}
 				<span className="ml-1 text-xs font-normal text-muted-foreground">
-					points
+					{pluralize(value ?? 0, "point")}
 				</span>
 			</p>
 		</div>
@@ -136,7 +136,7 @@ export function PointsTrendCard({ data, rangeLabel }: PointsTrendCardProps) {
 									axisLine={false}
 									tickLine={false}
 									allowDecimals={false}
-									width={36}
+									width={48}
 									tickMargin={4}
 									tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
 								/>

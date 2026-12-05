@@ -15,7 +15,7 @@ export function NetworkStatusBanner({ className }: { className?: string }) {
 		<output
 			aria-live="polite"
 			className={cn(
-				"flex shrink-0 items-center justify-center gap-2 border-b border-ds-amber-100/80 bg-ds-amber-100/90 px-3 py-2 text-center text-xs font-medium text-tone-warning",
+				"fixed inset-x-0 top-0 z-[70] flex items-center justify-center gap-2 border-b border-ds-amber-100/80 bg-ds-amber-100/95 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top,0px))] text-center text-xs font-medium text-tone-warning shadow-raised backdrop-blur-sm",
 				className,
 			)}
 		>

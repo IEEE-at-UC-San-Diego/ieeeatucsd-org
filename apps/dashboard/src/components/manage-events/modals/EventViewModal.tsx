@@ -888,9 +888,26 @@ export function EventViewModal({
 										onClick={saveGraphicsUpdate}
 										disabled={isGraphicsBusy}
 									>
-										{graphicsStatus.kind === "saving"
-											? "Saving…"
-											: "Save Graphics Update"}
+										<span className="inline-grid place-items-center">
+											<span
+												className={
+													graphicsStatus.kind === "saving"
+														? "invisible [grid-area:1/1]"
+														: "[grid-area:1/1]"
+												}
+											>
+												Save Graphics Update
+											</span>
+											<span
+												className={
+													graphicsStatus.kind === "saving"
+														? "[grid-area:1/1]"
+														: "invisible [grid-area:1/1]"
+												}
+											>
+												Saving…
+											</span>
+										</span>
 									</Button>
 								)}
 							</div>
@@ -927,7 +944,26 @@ export function EventViewModal({
 										) : (
 											<Copy className="h-3.5 w-3.5" />
 										)}
-										{copiedInvoice ? "Copied!" : "Copy"}
+										<span className="inline-grid place-items-center">
+											<span
+												className={
+													copiedInvoice
+														? "invisible [grid-area:1/1]"
+														: "[grid-area:1/1]"
+												}
+											>
+												Copy
+											</span>
+											<span
+												className={
+													copiedInvoice
+														? "[grid-area:1/1]"
+														: "invisible [grid-area:1/1]"
+												}
+											>
+												Copied!
+											</span>
+										</span>
 									</Button>
 								</div>
 								<p className="text-xs font-mono text-tone-success bg-background/80 border rounded-md p-3 whitespace-pre-wrap break-words">

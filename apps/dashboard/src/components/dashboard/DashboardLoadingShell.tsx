@@ -15,14 +15,14 @@ export function DashboardLoadingShell({
 }: DashboardLoadingShellProps) {
 	return (
 		<div
-			className="flex h-dvh max-w-[100vw] overflow-hidden bg-background"
+			className="flex h-dvh w-full max-w-full overflow-hidden bg-background"
 			aria-busy="true"
 			aria-label="Loading dashboard…"
 		>
 			<aside className="hidden w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
-				<div className="flex h-16 shrink-0 items-center border-b px-4">
+				<div className="flex h-12 shrink-0 items-center border-b px-4">
 					<div className="flex items-center gap-2">
-						<div className="h-8 w-8 rounded-md bg-primary/10" />
+						<div className="h-7 w-7 rounded-md bg-primary/10" />
 						<Skeleton className="h-5 w-24" />
 					</div>
 				</div>
@@ -44,14 +44,16 @@ export function DashboardLoadingShell({
 			</aside>
 
 			<section className="flex min-w-0 flex-1 flex-col">
-				<header className="flex h-12 shrink-0 items-center border-b px-4">
+				<header className="flex h-[calc(3.25rem+env(safe-area-inset-top,0px))] shrink-0 items-end border-b px-4 pb-3 pt-[env(safe-area-inset-top,0px)] md:h-12 md:items-center md:py-0">
 					<div className="mr-3 h-5 w-5 rounded bg-muted md:hidden" />
-					<span className="text-sm font-medium text-foreground">{title}</span>
+					<span className="truncate text-sm font-medium text-foreground">
+						{title}
+					</span>
 				</header>
-				<main className="min-h-0 flex-1 overflow-hidden p-4 sm:p-6">
-					<div className="mx-auto w-full max-w-7xl space-y-6">
-						<div className="space-y-3">
-							<Skeleton className="h-7 w-48 max-w-1/2" />
+				<main className="min-h-0 flex-1 overflow-hidden px-4 py-5 sm:px-6 sm:py-6 lg:py-8">
+					<div className="mx-auto w-full max-w-[1360px] space-y-6">
+						<div className="space-y-2">
+							<Skeleton className="hidden h-7 w-48 max-w-1/2 md:block" />
 							<Skeleton className="h-4 w-80 max-w-4/5" />
 						</div>
 						<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -72,6 +74,10 @@ export function DashboardLoadingShell({
 						</div>
 					</div>
 				</main>
+				<div
+					aria-hidden="true"
+					className="h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] shrink-0 border-t bg-background md:hidden"
+				/>
 			</section>
 			<output className="sr-only">Loading dashboard…</output>
 		</div>

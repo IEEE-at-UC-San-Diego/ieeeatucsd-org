@@ -26,7 +26,7 @@ export function MobileTabBar({ items, className, hidden }: MobileTabBarProps) {
 			aria-label="Primary"
 			className={cn(
 				"fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/90 backdrop-blur-xl",
-				"pb-[env(safe-area-inset-bottom)]",
+				"pb-[env(safe-area-inset-bottom,0px)]",
 				"supports-[backdrop-filter]:bg-background/80",
 				"[@media(prefers-reduced-transparency:reduce)]:bg-background [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none",
 				className,
@@ -113,4 +113,4 @@ export function MobileTabBar({ items, className, hidden }: MobileTabBarProps) {
 
 /** Space reserved under main content for the tab bar + safe area. */
 export const MOBILE_TAB_BAR_OFFSET =
-	"pb-[calc(3.5rem+env(safe-area-inset-bottom))]";
+	"pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]";

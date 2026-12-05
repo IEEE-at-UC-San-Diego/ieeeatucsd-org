@@ -1,4 +1,5 @@
 import { SummaryStrip } from "@/components/dashboard/SummaryStrip";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import type { SponsorStats } from "./types";
 
 interface SponsorStatsCardsProps {
@@ -14,10 +15,13 @@ export function SponsorStatsCards({
 		<SummaryStrip
 			loading={loading}
 			items={[
-				{ label: "sponsors", value: stats.totalSponsors },
-				{ label: "Gold", value: stats.goldSponsors },
-				{ label: "Silver", value: stats.silverSponsors },
-				{ label: "Bronze", value: stats.bronzeSponsors },
+				{
+					label: pluralize(stats.totalSponsors, "sponsor"),
+					value: formatNumber(stats.totalSponsors),
+				},
+				{ label: "Gold", value: formatNumber(stats.goldSponsors) },
+				{ label: "Silver", value: formatNumber(stats.silverSponsors) },
+				{ label: "Bronze", value: formatNumber(stats.bronzeSponsors) },
 			]}
 		/>
 	);

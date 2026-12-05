@@ -6,20 +6,59 @@ interface UserAvatarFallbackProps {
 	className?: string;
 }
 
+const NAME_SUFFIXES = new Set([
+	"jr",
+	"sr",
+	"ii",
+	"iii",
+	"iv",
+	"v",
+	"phd",
+	"md",
+	"esq",
+]);
+
+const graphemeSegmenter =
+	typeof Intl !== "undefined" && "Segmenter" in Intl
+		? new Intl.Segmenter("en", { granularity: "grapheme" })
+		: null;
+
+function firstGrapheme(token: string): string {
+	if (!token) return "";
+	if (graphemeSegmenter) {
+		const first = graphemeSegmenter.segment(token)[Symbol.iterator]().next();
+		return first.done ? "" : first.value.segment;
+	}
+	return Array.from(token)[0] ?? "";
+}
+
+export function getInitials(name: string | null | undefined): string {
+	const rawParts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+	if (rawParts.length === 0) return "?";
+
+	const parts = [...rawParts];
+	while (
+		parts.length > 1 &&
+		NAME_SUFFIXES.has(parts[parts.length - 1].replace(/\.$/, "").toLowerCase())
+	) {
+		parts.pop();
+	}
+
+	if (parts.length === 1) {
+		return firstGrapheme(parts[0]).toLocaleUpperCase() || "?";
+	}
+	return (
+		(
+			firstGrapheme(parts[0]) + firstGrapheme(parts[parts.length - 1])
+		).toLocaleUpperCase() || "?"
+	);
+}
+
 export function UserAvatarFallback({
 	name,
 	size = "md",
 	className,
 }: UserAvatarFallbackProps) {
-	const getInitials = (name: string): string => {
-		const parts = name.trim().split(/\s+/);
-		if (parts.length === 0) return "?";
-		if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-		return (
-			parts[0].charAt(0) + parts[parts.length - 1].charAt(0)
-		).toUpperCase();
-	};
-
 	const sizeClasses: Record<string, string> = {
 		sm: "h-6 w-6 text-xs",
 		md: "h-8 w-8 text-sm",

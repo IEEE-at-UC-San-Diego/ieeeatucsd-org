@@ -48,47 +48,72 @@ const relativeTimeFormatter = new Intl.RelativeTimeFormat(LOCALE, {
 	numeric: "auto",
 });
 
+const pluralRules = new Intl.PluralRules(LOCALE);
+
+export function pluralize(
+	count: number,
+	singular: string,
+	plural: string = `${singular}s`,
+): string {
+	const safe = Number.isFinite(count) ? count : 0;
+	return pluralRules.select(safe) === "one" ? singular : plural;
+}
+
 export function formatCurrencyUSD(amount: number): string {
+	if (!Number.isFinite(amount)) return "—";
 	return currencyFormatter.format(amount);
 }
 
 export function formatNumber(value: number): string {
+	if (!Number.isFinite(value)) return "—";
 	return numberFormatter.format(value);
+}
+
+function toValidDate(value: DateInput): Date | null {
+	const date = toDate(value);
+	return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /** "Nov 5, 2026" */
 export function formatDate(value: DateInput): string {
-	return dateFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? dateFormatter.format(date) : "—";
 }
 
 /** "Thursday, November 5, 2026" */
 export function formatLongDate(value: DateInput): string {
-	return longDateFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? longDateFormatter.format(date) : "—";
 }
 
 /** "Nov 5" */
 export function formatShortDate(value: DateInput): string {
-	return shortDateFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? shortDateFormatter.format(date) : "—";
 }
 
 /** "Nov 5, 2026, 3:30 PM" */
 export function formatDateTime(value: DateInput): string {
-	return dateTimeFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? dateTimeFormatter.format(date) : "—";
 }
 
 /** "3:30 PM" */
 export function formatTime(value: DateInput): string {
-	return timeFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? timeFormatter.format(date) : "—";
 }
 
 /** "November 2026" */
 export function formatMonthYear(value: DateInput): string {
-	return monthYearFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? monthYearFormatter.format(date) : "—";
 }
 
 /** "Thu" */
 export function formatWeekdayShort(value: DateInput): string {
-	return weekdayShortFormatter.format(toDate(value));
+	const date = toValidDate(value);
+	return date ? weekdayShortFormatter.format(date) : "—";
 }
 
 const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -105,7 +130,9 @@ export function formatRelativeTime(
 	value: DateInput,
 	now: number = Date.now(),
 ): string {
-	const diff = toDate(value).getTime() - now;
+	const date = toValidDate(value);
+	if (!date) return "—";
+	const diff = date.getTime() - now;
 	for (const [unit, ms] of RELATIVE_UNITS) {
 		if (Math.abs(diff) >= ms) {
 			return relativeTimeFormatter.format(Math.round(diff / ms), unit);
@@ -127,6 +154,9 @@ const fileSizeFormatters = FILE_SIZE_UNITS.map(
 
 /** "1.2 MB" */
 export function formatFileSize(bytes: number): string {
+	if (!Number.isFinite(bytes) || bytes < 0) {
+		return fileSizeFormatters[0].format(0);
+	}
 	let index = 0;
 	let value = bytes;
 	while (value >= 1024 && index < FILE_SIZE_UNITS.length - 1) {
@@ -137,11 +167,21 @@ export function formatFileSize(bytes: number): string {
 }
 
 export function formatDateDisplay(timestamp: number | undefined): string {
-	if (!timestamp) return "N/A";
+	if (
+		timestamp === undefined ||
+		timestamp === null ||
+		!Number.isFinite(timestamp)
+	)
+		return "N/A";
 	return formatDate(timestamp);
 }
 
 export function formatDateTimeDisplay(timestamp: number | undefined): string {
-	if (!timestamp) return "N/A";
+	if (
+		timestamp === undefined ||
+		timestamp === null ||
+		!Number.isFinite(timestamp)
+	)
+		return "N/A";
 	return formatDateTime(timestamp);
 }

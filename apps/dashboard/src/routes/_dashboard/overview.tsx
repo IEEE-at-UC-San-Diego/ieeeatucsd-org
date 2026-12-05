@@ -143,7 +143,7 @@ function OverviewPage() {
 		);
 	}
 
-	const firstName = user.name?.split(" ")[0] || "Member";
+	const firstName = user.name?.trim().split(/\s+/)[0] || "Member";
 	const memberSince = user.joinDate ? formatMonthYear(user.joinDate) : null;
 
 	const header = (
@@ -176,6 +176,14 @@ function OverviewPage() {
 					description="Overview metrics need a connection. Reconnect and retry."
 					onRetry={() => window.location.reload()}
 				/>
+			</DashboardPage>
+		);
+	}
+
+	if (overviewData === undefined) {
+		return (
+			<DashboardPage variant="list">
+				<OverviewSkeleton />
 			</DashboardPage>
 		);
 	}

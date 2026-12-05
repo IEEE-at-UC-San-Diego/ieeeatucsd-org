@@ -39,7 +39,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { formatCurrencyUSD, formatDate } from "@/lib/formatters";
+import { formatCurrencyUSD, formatDate, formatNumber } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { FundDeposit, FundDepositStatus } from "./types";
 import { STATUS_COLORS, STATUS_LABELS } from "./types";
@@ -175,10 +175,12 @@ export function FundDepositList({
 
 	const StatCard = ({ title, value, icon: Icon, color, subValue }: any) => (
 		<Card className="border-none bg-card">
-			<CardContent className="p-4 flex items-center justify-between">
-				<div>
-					<p className="text-sm font-medium text-muted-foreground">{title}</p>
-					<div className="flex items-baseline gap-2 mt-1">
+			<CardContent className="p-4 flex items-center justify-between gap-3">
+				<div className="min-w-0">
+					<p className="truncate text-sm font-medium text-muted-foreground">
+						{title}
+					</p>
+					<div className="flex flex-wrap items-baseline gap-2 mt-1">
 						<h3 className="text-2xl font-bold tabular-nums">{value}</h3>
 						{subValue && (
 							<span className="text-xs text-muted-foreground tabular-nums">
@@ -187,12 +189,7 @@ export function FundDepositList({
 						)}
 					</div>
 				</div>
-				<div
-					className={cn(
-						"p-2 rounded-full bg-opacity-10",
-						color.replace("text-", "bg-"),
-					)}
-				>
+				<div className="shrink-0 rounded-full bg-muted p-2">
 					<Icon className={cn("w-5 h-5", color)} />
 				</div>
 			</CardContent>
@@ -205,21 +202,21 @@ export function FundDepositList({
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 				<StatCard
 					title="Pending Review"
-					value={stats.pending}
+					value={formatNumber(stats.pending)}
 					subValue={formatCurrencyUSD(stats.pendingAmount)}
 					icon={Clock}
 					color="text-tone-warning"
 				/>
 				<StatCard
 					title="Verified Deposits"
-					value={stats.verified}
+					value={formatNumber(stats.verified)}
 					subValue={formatCurrencyUSD(stats.totalAmount)}
 					icon={CheckCircle}
 					color="text-tone-success"
 				/>
 				<StatCard
 					title="Total Requests"
-					value={stats.total}
+					value={formatNumber(stats.total)}
 					icon={TrendingUp}
 					color="text-tone-info"
 				/>
@@ -248,15 +245,22 @@ export function FundDepositList({
 							name="search"
 							aria-label="Search deposits"
 							autoComplete="off"
+							enterKeyHint="search"
 							placeholder="Search deposits…"
 							className="pl-9"
 							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
+							onChange={(e) => {
+								setSearchQuery(e.target.value);
+								setCurrentPage(1);
+							}}
 						/>
 					</div>
 					<Select
 						value={statusFilter}
-						onValueChange={(v: any) => setStatusFilter(v)}
+						onValueChange={(v: any) => {
+							setStatusFilter(v);
+							setCurrentPage(1);
+						}}
 					>
 						<SelectTrigger className="w-[140px]" aria-label="Filter by status">
 							<div className="flex items-center gap-2">
@@ -352,6 +356,7 @@ export function FundDepositList({
 										<button
 											type="button"
 											className="block max-w-[280px] truncate text-left font-medium"
+											title={deposit.title}
 											onClick={(e) => {
 												e.stopPropagation();
 												onViewDeposit(deposit);
@@ -359,14 +364,19 @@ export function FundDepositList({
 										>
 											{deposit.title}
 										</button>
-										<div className="text-xs text-muted-foreground truncate max-w-[200px]">
-											{deposit.purpose}
-										</div>
+										{deposit.purpose && (
+											<div
+												className="text-xs text-muted-foreground truncate max-w-[200px]"
+												title={deposit.purpose}
+											>
+												{deposit.purpose}
+											</div>
+										)}
 									</TableCell>
-									<TableCell className="text-sm">
+									<TableCell className="text-sm tabular-nums">
 										{deposit.depositDate
 											? formatDate(deposit.depositDate)
-											: "-"}
+											: "—"}
 									</TableCell>
 									<TableCell className="text-sm capitalize">
 										{deposit.depositMethod === "other"
@@ -393,7 +403,7 @@ export function FundDepositList({
 												<Button
 													variant="ghost"
 													size="icon"
-													className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity"
+													className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity"
 													aria-label={`Actions for ${deposit.title}`}
 													onClick={(e) => e.stopPropagation()}
 												>

@@ -62,6 +62,7 @@ export function FundDepositDetail({
 	const [activeImageIndex, setActiveImageIndex] = useState(0);
 	const [zoomLevel, setZoomLevel] = useState(1);
 	const [rotation, setRotation] = useState(0);
+	const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 	const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
 	const [rejectionReason, setRejectionReason] = useState("");
 	const [isDeleting, setIsDeleting] = useState(false);
@@ -151,11 +152,11 @@ export function FundDepositDetail({
 				<SheetContent className="w-full sm:max-w-xl md:max-w-2xl lg:max-w-4xl p-0 gap-0 overflow-hidden flex flex-col">
 					<SheetHeader className="p-6 pb-4 border-b">
 						<div className="flex items-start justify-between gap-4">
-							<div>
-								<SheetTitle className="text-xl font-bold">
+							<div className="min-w-0 flex-1">
+								<SheetTitle className="text-xl font-bold [overflow-wrap:anywhere]">
 									{deposit.title}
 								</SheetTitle>
-								<SheetDescription className="flex items-center gap-2 mt-2">
+								<SheetDescription className="flex flex-wrap items-center gap-2 mt-2">
 									<Badge
 										variant="secondary"
 										className={cn("gap-1", STATUS_COLORS[deposit.status])}
@@ -163,65 +164,69 @@ export function FundDepositDetail({
 										<StatusIcon className="w-3 h-3" />
 										{STATUS_LABELS[deposit.status]}
 									</Badge>
-									<span className="text-xs text-muted-foreground font-medium">
-										• {deposit.purpose}
-									</span>
+									{deposit.purpose && (
+										<span className="text-xs text-muted-foreground font-medium [overflow-wrap:anywhere]">
+											• {deposit.purpose}
+										</span>
+									)}
 								</SheetDescription>
 							</div>
-							<div className="text-right">
+							<div className="shrink-0 text-right">
 								<div className="text-2xl font-bold tabular-nums">
 									{formatCurrencyUSD(deposit.amount)}
 								</div>
-								<div className="text-xs text-muted-foreground">
+								<div className="text-xs tabular-nums text-muted-foreground">
 									{formatDate(deposit.depositDate)}
 								</div>
 							</div>
 						</div>
 					</SheetHeader>
 
-					<div className="flex-1 overflow-y-auto">
+					<div className="flex-1 overflow-y-auto overscroll-contain">
 						<div className="flex flex-col lg:flex-row h-full">
 							{/* Left Column: Details */}
-							<div className="flex-1 p-6 space-y-6 lg:border-r lg:overflow-y-auto">
+							<div className="min-w-0 flex-1 p-6 space-y-6 lg:border-r lg:overflow-y-auto lg:overscroll-contain">
 								{/* Meta Grid */}
 								<div className="grid grid-cols-2 gap-4">
-									<div className="space-y-1">
+									<div className="min-w-0 space-y-1">
 										<Label className="text-xs text-muted-foreground">
 											Method
 										</Label>
 										<div className="font-medium flex items-center gap-2 capitalize">
-											<CreditCard className="w-4 h-4 text-muted-foreground" />
-											{deposit.depositMethod === "other"
-												? deposit.otherDepositMethod
-												: deposit.depositMethod?.replace("_", " ")}
+											<CreditCard className="w-4 h-4 shrink-0 text-muted-foreground" />
+											<span className="min-w-0 [overflow-wrap:anywhere]">
+												{deposit.depositMethod === "other"
+													? deposit.otherDepositMethod
+													: deposit.depositMethod?.replace("_", " ")}
+											</span>
 										</div>
 									</div>
 									{deposit.referenceNumber && (
-										<div className="space-y-1">
+										<div className="min-w-0 space-y-1">
 											<Label className="text-xs text-muted-foreground">
 												Reference
 											</Label>
-											<div className="font-mono text-sm">
+											<div className="font-mono text-sm [overflow-wrap:anywhere]">
 												{deposit.referenceNumber}
 											</div>
 										</div>
 									)}
-									<div className="space-y-1">
+									<div className="min-w-0 space-y-1">
 										<Label className="text-xs text-muted-foreground">
 											Submitted By
 										</Label>
-										<div className="font-medium">
+										<div className="font-medium [overflow-wrap:anywhere]">
 											{deposit.depositedByName || "Unknown"}
 										</div>
 									</div>
-									<div className="space-y-1">
+									<div className="min-w-0 space-y-1">
 										<Label className="text-xs text-muted-foreground">
 											Submitted On
 										</Label>
-										<div className="text-sm">
+										<div className="text-sm tabular-nums">
 											{deposit.submittedAt
 												? formatDateTime(deposit.submittedAt)
-												: "-"}
+												: "—"}
 										</div>
 									</div>
 								</div>
@@ -234,7 +239,7 @@ export function FundDepositDetail({
 										<Label className="text-xs text-muted-foreground">
 											Description
 										</Label>
-										<div className="text-sm bg-muted/50 p-3 rounded-md whitespace-pre-wrap">
+										<div className="text-sm bg-muted/50 p-3 rounded-md whitespace-pre-wrap [overflow-wrap:anywhere]">
 											{deposit.description}
 										</div>
 									</div>
@@ -244,9 +249,10 @@ export function FundDepositDetail({
 								{deposit.status === "rejected" && deposit.rejectionReason && (
 									<div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 space-y-2">
 										<Label className="text-destructive font-semibold flex items-center gap-2">
-											<AlertCircle className="w-4 h-4" /> Rejection Reason
+											<AlertCircle className="w-4 h-4 shrink-0" /> Rejection
+											Reason
 										</Label>
-										<p className="text-sm text-destructive">
+										<p className="text-sm text-destructive [overflow-wrap:anywhere]">
 											{deposit.rejectionReason}
 										</p>
 									</div>
@@ -331,6 +337,13 @@ export function FundDepositDetail({
 												className="w-full h-full border-0"
 												title="Receipt PDF"
 											/>
+										) : failedImages[currentFile] ? (
+											<div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
+												<FileText className="h-10 w-10 opacity-40" />
+												<p className="text-sm">
+													Unable to preview receipt image.
+												</p>
+											</div>
 										) : (
 											<div className="overflow-auto w-full h-full flex items-center justify-center p-4">
 												<img
@@ -338,7 +351,13 @@ export function FundDepositDetail({
 													alt="Receipt"
 													width={800}
 													height={1000}
-													className="max-w-full max-h-full object-contain transition-transform duration-200"
+													onError={() =>
+														setFailedImages((prev) => ({
+															...prev,
+															[currentFile]: true,
+														}))
+													}
+													className="max-w-full max-h-full object-contain transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
 													style={{
 														transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
 													}}
@@ -409,6 +428,10 @@ export function FundDepositDetail({
 														<div className="w-full h-full flex items-center justify-center bg-muted text-[8px] text-muted-foreground uppercase font-bold">
 															PDF
 														</div>
+													) : failedImages[file] ? (
+														<div className="w-full h-full flex items-center justify-center bg-muted text-muted-foreground">
+															<FileText className="h-4 w-4" />
+														</div>
 													) : (
 														<img
 															src={file}
@@ -417,6 +440,12 @@ export function FundDepositDetail({
 															width={48}
 															height={48}
 															loading="lazy"
+															onError={() =>
+																setFailedImages((prev) => ({
+																	...prev,
+																	[file]: true,
+																}))
+															}
 														/>
 													)}
 												</Button>

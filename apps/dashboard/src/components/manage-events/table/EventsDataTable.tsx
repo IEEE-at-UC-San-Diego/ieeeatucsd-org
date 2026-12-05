@@ -29,7 +29,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { formatNumber } from "@/lib/formatters";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import { VcoDeadlines } from "@/lib/vco/VcoDeadlines";
 import { formatEventTypeLabel } from "../constants";
 import { StatusBadge } from "../filters/StatusBadge";
@@ -65,12 +65,17 @@ export function EventsDataTable({
 	const getSortIcon = (field: string) => {
 		if (sortConfig.field === field) {
 			return sortConfig.direction === "asc" ? (
-				<ChevronUp className="w-3.5 h-3.5" />
+				<ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 			) : (
-				<ChevronDown className="w-3.5 h-3.5" />
+				<ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 			);
 		}
-		return null;
+		return (
+			<ChevronUp
+				className="w-3.5 h-3.5 shrink-0 opacity-0"
+				aria-hidden="true"
+			/>
+		);
 	};
 
 	const getAriaSort = (field: string) =>
@@ -268,6 +273,7 @@ export function EventsDataTable({
 										<button
 											type="button"
 											className="block max-w-[200px] truncate text-left font-medium text-foreground hover:underline"
+											title={event.eventName}
 											onClick={() => onView(event)}
 										>
 											{event.eventName}
@@ -282,26 +288,29 @@ export function EventsDataTable({
 									<TableCell className="min-w-[120px] py-3 px-4">
 										<div className="flex items-center gap-1.5 text-sm text-foreground">
 											<MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-											<span className="truncate max-w-[150px]">
+											<span
+												className="truncate max-w-[150px]"
+												title={event.location}
+											>
 												{event.location}
 											</span>
 										</div>
 										{event.estimatedAttendance > 0 && (
 											<div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 tabular-nums">
 												<Users className="h-3 w-3" />
-												Expected: {event.estimatedAttendance}
+												Expected: {formatNumber(event.estimatedAttendance)}
 											</div>
 										)}
 										{event.status === "published" && (
 											<div className="text-xs text-muted-foreground mt-0.5 tabular-nums">
-												Checked in: {event.attendeeCount || 0}
+												Checked in: {formatNumber(event.attendeeCount || 0)}
 											</div>
 										)}
 									</TableCell>
 									<TableCell className="py-3 px-4">
 										<div className="flex flex-wrap gap-1.5">
 											{requirements.length === 0 ? (
-												<span className="text-xs text-muted-foreground">-</span>
+												<span className="text-xs text-muted-foreground">—</span>
 											) : (
 												requirements.map((req) => (
 													<span
@@ -372,7 +381,8 @@ export function EventsDataTable({
 						{formatNumber(
 							Math.min(pagination.currentPage * 10, pagination.totalItems),
 						)}{" "}
-						of {formatNumber(pagination.totalItems)} events
+						of {formatNumber(pagination.totalItems)}{" "}
+						{pluralize(pagination.totalItems, "event")}
 					</span>
 					<Pagination
 						currentPage={pagination.currentPage}

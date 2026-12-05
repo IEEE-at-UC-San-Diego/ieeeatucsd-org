@@ -66,7 +66,8 @@ export function ResponsiveOverlay({
 						"flex flex-col",
 						isLarge &&
 							"data-[vaul-drawer-direction=bottom]:mt-4 data-[vaul-drawer-direction=bottom]:max-h-[96dvh]",
-						isFullscreen && "h-[100dvh] rounded-none border-0",
+						isFullscreen &&
+							"h-[100dvh] rounded-none border-0 pt-[env(safe-area-inset-top,0px)]",
 						className,
 					)}
 					style={
@@ -82,13 +83,14 @@ export function ResponsiveOverlay({
 					<div
 						className={cn(
 							"min-h-0 flex-1 overflow-y-auto overscroll-contain px-4",
+							!footer && "pb-[max(1rem,env(safe-area-inset-bottom,0px))]",
 							isFullscreen && "px-4",
 						)}
 					>
 						{children}
 					</div>
 					{footer && (
-						<DrawerFooter className="shrink-0 border-t pb-[max(1rem,env(safe-area-inset-bottom))]">
+						<DrawerFooter className="shrink-0 border-t pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
 							{footer}
 						</DrawerFooter>
 					)}
@@ -101,7 +103,7 @@ export function ResponsiveOverlay({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				className={cn(
-					"flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
+					"flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
 					variant === "fullscreen" && "sm:max-w-2xl",
 					variant === "large-sheet" && "sm:max-w-xl",
 					className,

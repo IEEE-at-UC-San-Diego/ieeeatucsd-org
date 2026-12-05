@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, LogOut, Settings } from "lucide-react";
+import { ChevronRight, LogOut, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { OfficerAiChat } from "@/components/dashboard/shared/OfficerAiChat";
@@ -46,8 +46,15 @@ export function AppSidebar({ currentPath = "" }: AppSidebarProps) {
 	)?.title;
 	const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
 		if (typeof window !== "undefined") {
-			const saved = window.localStorage.getItem("ieee-sidebar-groups");
-			if (saved) return new Set(JSON.parse(saved) as string[]);
+			try {
+				const saved = window.localStorage.getItem("ieee-sidebar-groups");
+				if (saved) {
+					const parsed = JSON.parse(saved);
+					if (Array.isArray(parsed)) return new Set(parsed as string[]);
+				}
+			} catch {
+				// Ignore malformed localStorage entries
+			}
 		}
 		return new Set(
 			[activeGroup || navigationCategories[0]?.title].filter(Boolean),
@@ -115,14 +122,14 @@ export function AppSidebar({ currentPath = "" }: AppSidebarProps) {
 
 	return (
 		<Sidebar collapsible="icon" className="border-r">
-			<SidebarHeader className="border-b p-4">
+			<SidebarHeader className="flex h-12 shrink-0 justify-center border-b px-4 py-0">
 				<Link to="/overview" className="flex items-center gap-2 group">
 					<img
 						src="/logos/blue_logo_only.svg"
 						alt="IEEE UCSD Logo"
-						width={32}
-						height={32}
-						className="h-8 w-8"
+						width={28}
+						height={28}
+						className="h-7 w-7 shrink-0"
 					/>
 					<span className="text-base font-semibold tracking-[-0.02em] group-data-[collapsible=icon]:hidden">
 						IEEE UCSD
@@ -147,16 +154,16 @@ export function AppSidebar({ currentPath = "" }: AppSidebarProps) {
 							<SidebarGroupLabel asChild>
 								<button
 									type="button"
-									className="flex h-10 w-full cursor-pointer items-center justify-between rounded-[4px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+									className="flex h-10 w-full cursor-pointer items-center justify-between rounded-[4px] transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.98]"
 									onClick={() => toggleGroup(category.title)}
 									aria-expanded={expandedGroups.has(category.title)}
 								>
 									<span>{category.title}</span>
-									{expandedGroups.has(category.title) ? (
-										<ChevronDown className="h-4 w-4" />
-									) : (
-										<ChevronRight className="h-4 w-4" />
-									)}
+									<ChevronRight
+										className={`h-4 w-4 shrink-0 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+											expandedGroups.has(category.title) ? "rotate-90" : ""
+										}`}
+									/>
 								</button>
 							</SidebarGroupLabel>
 							{expandedGroups.has(category.title) && (
@@ -202,7 +209,7 @@ export function AppSidebar({ currentPath = "" }: AppSidebarProps) {
 							<DropdownMenuTrigger asChild>
 								<Button
 									variant="ghost"
-									className="flex-1 justify-start gap-2 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
+									className="min-w-0 flex-1 justify-start gap-2 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
 								>
 									<Avatar size="sm">
 										<AvatarImage
@@ -213,69 +220,76 @@ export function AppSidebar({ currentPath = "" }: AppSidebarProps) {
 											<UserAvatarFallback
 												name={user?.name || "User"}
 												size="sm"
-												className="h-6 w-6 text-xs"
+												className="size-full text-xs"
 											/>
 										</AvatarFallback>
 									</Avatar>
-									<span className="group-data-[collapsible=icon]:hidden truncate">
+									<span
+										className="group-data-[collapsible=icon]:hidden truncate"
+										title={user?.name || "User"}
+									>
 										{user?.name || "User"}
 									</span>
 								</Button>
 							</DropdownMenuTrigger>
-							{accountMenuOpen && (
-								<DropdownMenuContent align="end" className="w-56">
-									<DropdownMenuLabel>
-										<div className="flex items-center gap-2">
-											<Avatar size="sm">
-												<AvatarImage
-													src={user?.avatar}
-													alt={user?.name || "User"}
+							<DropdownMenuContent align="end" className="w-56">
+								<DropdownMenuLabel>
+									<div className="flex items-center gap-2">
+										<Avatar size="sm">
+											<AvatarImage
+												src={user?.avatar}
+												alt={user?.name || "User"}
+											/>
+											<AvatarFallback>
+												<UserAvatarFallback
+													name={user?.name || "User"}
+													size="sm"
+													className="h-6 w-6 text-xs"
 												/>
-												<AvatarFallback>
-													<UserAvatarFallback
-														name={user?.name || "User"}
-														size="sm"
-														className="h-6 w-6 text-xs"
-													/>
-												</AvatarFallback>
-											</Avatar>
-											<div className="min-w-0">
-												<p className="truncate font-semibold">
-													{user?.name || "User"}
-												</p>
-												<p className="truncate text-sm text-muted-foreground">
-													{user?.email}
-												</p>
-											</div>
+											</AvatarFallback>
+										</Avatar>
+										<div className="min-w-0">
+											<p
+												className="truncate font-semibold"
+												title={user?.name || "User"}
+											>
+												{user?.name || "User"}
+											</p>
+											<p
+												className="truncate text-sm text-muted-foreground"
+												title={user?.email}
+											>
+												{user?.email}
+											</p>
 										</div>
-									</DropdownMenuLabel>
-									<DropdownMenuSeparator />
-									<DropdownMenuItem asChild>
-										<Link to="/settings" className="flex items-center gap-2">
-											<Settings className="h-4 w-4" />
-											Settings
-										</Link>
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={async () => {
-											if (
-												!(await confirm({
-													title: "Sign Out?",
-													description:
-														"You’ll need to sign in again to use the dashboard.",
-													confirmLabel: "Sign Out",
-												}))
-											)
-												return;
-											void signOut();
-										}}
-										className="flex items-center gap-2"
-									>
-										<LogOut className="h-4 w-4" />
-										Sign Out
-									</DropdownMenuItem>
-								</DropdownMenuContent>
-							)}
+									</div>
+								</DropdownMenuLabel>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem asChild>
+									<Link to="/settings" className="flex items-center gap-2">
+										<Settings className="h-4 w-4" />
+										Settings
+									</Link>
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									onClick={async () => {
+										if (
+											!(await confirm({
+												title: "Sign Out?",
+												description:
+													"You’ll need to sign in again to use the dashboard.",
+												confirmLabel: "Sign Out",
+											}))
+										)
+											return;
+										void signOut();
+									}}
+									className="flex items-center gap-2"
+								>
+									<LogOut className="h-4 w-4" />
+									Sign Out
+								</DropdownMenuItem>
+							</DropdownMenuContent>
 						</DropdownMenu>
 					</div>
 				</div>

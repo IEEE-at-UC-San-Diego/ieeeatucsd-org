@@ -6,8 +6,8 @@ export function OverviewSkeleton() {
 	return (
 		<>
 			<div className="space-y-2">
-				<Skeleton className="h-7 w-56" />
-				<Skeleton className="h-4 w-72" />
+				<Skeleton className="hidden h-7 w-56 md:block" />
+				<Skeleton className="h-5 w-72 max-w-full" />
 			</div>
 
 			<div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border lg:grid-cols-4">
@@ -22,10 +22,12 @@ export function OverviewSkeleton() {
 							cell.span ? "col-span-2" : ""
 						}`}
 					>
-						<Skeleton className="h-3 w-16" />
-						<div className="space-y-2">
-							<Skeleton className={cell.span ? "h-9 w-28" : "h-6 w-20"} />
-							<Skeleton className="h-3 w-24" />
+						<Skeleton className="h-4 w-16" />
+						<div className="space-y-1.5">
+							<Skeleton
+								className={cell.span ? "h-8 w-28 lg:h-10" : "h-[22px] w-20"}
+							/>
+							<Skeleton className="h-4 w-24" />
 						</div>
 					</div>
 				))}
@@ -46,13 +48,16 @@ export function OverviewSkeleton() {
 						<Skeleton className="h-5 w-32" />
 						<Skeleton className="h-4 w-48" />
 					</CardHeader>
-					<CardContent className="space-y-4">
+					<CardContent className="divide-y divide-border">
 						{[0, 1, 2, 3].map((row) => (
-							<div key={row} className="flex items-start gap-3">
-								<Skeleton className="size-7 shrink-0 rounded-[4px]" />
-								<div className="flex-1 space-y-2">
-									<Skeleton className="h-4 w-3/4" />
-									<Skeleton className="h-3 w-1/2" />
+							<div
+								key={row}
+								className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+							>
+								<Skeleton className="mt-0.5 size-5 shrink-0 rounded-[4px]" />
+								<div className="flex-1 space-y-1.5">
+									<Skeleton className="h-5 w-3/4" />
+									<Skeleton className="h-4 w-1/2" />
 								</div>
 							</div>
 						))}

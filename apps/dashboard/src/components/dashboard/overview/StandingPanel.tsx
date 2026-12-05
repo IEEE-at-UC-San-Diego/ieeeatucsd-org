@@ -48,7 +48,10 @@ export function StandingPanel({
 	const hasRank = rank !== null && rank > 0 && !!totalMembers;
 	// Percentile of the cohort the member sits above, e.g. rank 12 of 148 → top 8%.
 	const topPercent = hasRank
-		? Math.max(1, Math.round((rank / (totalMembers as number)) * 100))
+		? Math.min(
+				100,
+				Math.max(1, Math.round((rank / (totalMembers as number)) * 100)),
+			)
 		: null;
 
 	return (
@@ -76,7 +79,7 @@ export function StandingPanel({
 
 			<Metric label="Rank">
 				<p className="text-[22px] font-semibold leading-none tabular-nums text-foreground">
-					{hasRank ? `#${rank}` : "—"}
+					{hasRank ? `#${formatNumber(rank)}` : "—"}
 					{hasRank && (
 						<span className="ml-1.5 text-xs font-normal text-muted-foreground">
 							of {formatNumber(totalMembers)}

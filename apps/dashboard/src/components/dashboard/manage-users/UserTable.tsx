@@ -12,7 +12,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { formatDate } from "@/lib/formatters";
+import { formatDate, formatNumber } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { OfficerTeam, SortConfig, UserRole, UserStatus } from "./types";
 
@@ -58,7 +58,7 @@ function RoleChip({ role, label }: { role: UserRole; label?: string }) {
 }
 
 function YouChip() {
-	return <span className="text-xs text-muted-foreground">You</span>;
+	return <span className="shrink-0 text-xs text-muted-foreground">You</span>;
 }
 
 export function UserTable({
@@ -71,11 +71,15 @@ export function UserTable({
 	const isMobile = useIsMobile();
 
 	const getSortIcon = (field: string) => {
-		if (sortConfig.field !== field) return null;
+		if (sortConfig.field !== field) {
+			return (
+				<ChevronUp className="size-3 shrink-0 opacity-0" aria-hidden="true" />
+			);
+		}
 		return sortConfig.direction === "asc" ? (
-			<ChevronUp className="size-3" />
+			<ChevronUp className="size-3 shrink-0" aria-hidden="true" />
 		) : (
-			<ChevronDown className="size-3" />
+			<ChevronDown className="size-3 shrink-0" aria-hidden="true" />
 		);
 	};
 
@@ -134,14 +138,16 @@ export function UserTable({
 									<UserAvatarFallback
 										name={user.name}
 										size="sm"
-										className="h-8 w-8 text-xs"
+										className="size-full text-xs"
 									/>
 								</AvatarFallback>
 							</Avatar>
 						}
 						title={
-							<span className="inline-flex items-center gap-2">
-								{user.name}
+							<span className="inline-flex max-w-full min-w-0 items-center gap-2">
+								<span className="min-w-0 truncate" title={user.name}>
+									{user.name}
+								</span>
 								{user._id === currentUserId && <YouChip />}
 							</span>
 						}
@@ -197,7 +203,7 @@ export function UserTable({
 								key={user._id}
 								className="transition-colors focus-within:bg-muted/50 hover:bg-muted/50"
 							>
-								<td className="px-4 py-3">
+								<td className="max-w-[240px] px-4 py-3">
 									<div className="flex items-center gap-3">
 										<Avatar size="sm">
 											<AvatarImage src={user.avatar} alt={user.name} />
@@ -205,7 +211,7 @@ export function UserTable({
 												<UserAvatarFallback
 													name={user.name}
 													size="sm"
-													className="h-8 w-8 text-xs"
+													className="size-full text-xs"
 												/>
 											</AvatarFallback>
 										</Avatar>
@@ -213,7 +219,8 @@ export function UserTable({
 											<div className="flex items-center gap-2 text-sm font-medium text-foreground">
 												<button
 													type="button"
-													className="truncate text-left hover:underline"
+													className="min-w-0 truncate text-left hover:underline"
+													title={user.name}
 													onClick={() => onRowClick?.(user)}
 												>
 													{user.name}
@@ -221,7 +228,7 @@ export function UserTable({
 												{user._id === currentUserId && <YouChip />}
 											</div>
 											{user.pid && (
-												<div className="font-mono text-xs text-muted-foreground">
+												<div className="truncate font-mono text-xs text-muted-foreground">
 													TSN {user.pid}
 												</div>
 											)}
@@ -229,11 +236,14 @@ export function UserTable({
 									</div>
 								</td>
 								<td className="hidden max-w-xs px-4 py-3 md:table-cell">
-									<div className="truncate text-sm text-foreground">
+									<div
+										className="truncate text-sm text-foreground"
+										title={user.email}
+									>
 										{user.email}
 									</div>
 									{user.memberId && (
-										<div className="font-mono text-xs text-muted-foreground">
+										<div className="truncate font-mono text-xs text-muted-foreground">
 											ID {user.memberId}
 										</div>
 									)}
@@ -243,7 +253,7 @@ export function UserTable({
 								</td>
 								<td className="hidden px-4 py-3 xl:table-cell">
 									<span className="text-sm tabular-nums text-foreground">
-										{user.points || 0}
+										{formatNumber(user.points ?? 0)}
 									</span>
 								</td>
 								<td className="hidden px-4 py-3 tabular-nums text-muted-foreground xl:table-cell">

@@ -403,6 +403,8 @@
 @theme inline {
   --font-sans: 'Geist Sans', 'Geist Sans Fallback', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -553,13 +555,27 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    scrollbar-gutter: stable;
     overflow-x: clip;
     max-width: 100%;
   }
 
-  @media (pointer: fine) {
-    html {
-      overscroll-behavior: none;
+  button,
+  [role='button'],
+  [role='tab'] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select,
+    [contenteditable='true'] {
+      font-size: 16px;
     }
   }
 
@@ -582,6 +598,7 @@
   body {
     @apply m-0 bg-background text-foreground font-sans text-sm;
     font-feature-settings: 'rlig' 1, 'calt' 1;
+    overscroll-behavior: none;
     overflow-x: clip;
     max-width: 100%;
     min-height: 100dvh;
@@ -627,9 +644,18 @@
 		scrollbar-color: transparent transparent;
 	}
 
-	[data-slot='sidebar-content']:hover,
+	[data-dashboard-scroll] {
+		scrollbar-gutter: stable;
+	}
+
 	[data-slot='sidebar-content']:focus-within {
 		scrollbar-color: var(--ds-gray-alpha-500) transparent;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		[data-slot='sidebar-content']:hover {
+			scrollbar-color: var(--ds-gray-alpha-500) transparent;
+		}
 	}
 
   .shadow-raised {
@@ -803,7 +829,7 @@
 }
 
 @media (pointer: coarse) {
-  [data-slot='button'],
+  [data-slot='button']:not([data-size='xs']):not([data-size='icon-xs']),
   [data-slot='sidebar-menu-button'] {
     min-height: 44px;
     min-width: 44px;

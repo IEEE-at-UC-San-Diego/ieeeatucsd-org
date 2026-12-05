@@ -218,7 +218,22 @@ function CodeBlock({
 					) : (
 						<Copy className="h-3 w-3" />
 					)}
-					{copied ? "Copied" : "Copy"}
+					<span className="inline-grid place-items-center">
+						<span
+							className={
+								copied ? "invisible [grid-area:1/1]" : "[grid-area:1/1]"
+							}
+						>
+							Copy
+						</span>
+						<span
+							className={
+								copied ? "[grid-area:1/1]" : "invisible [grid-area:1/1]"
+							}
+						>
+							Copied
+						</span>
+					</span>
 				</Button>
 			</div>
 			<pre className="max-w-full overflow-x-auto rounded-lg bg-foreground p-3 text-xs text-background">
@@ -987,247 +1002,244 @@ export function OfficerAiChat() {
 				<span className="sr-only">AI Assistant</span>
 			</Button>
 
-			{isOpen && (
-				<Sheet open={isOpen} onOpenChange={setIsOpen}>
-					<SheetContent
-						side="left"
-						showCloseButton={false}
-						className="w-full sm:max-w-[520px] p-0 flex flex-col gap-0"
-					>
-						<SheetTitle className="sr-only">Officer AI Assistant</SheetTitle>
+			<Sheet open={isOpen} onOpenChange={setIsOpen}>
+				<SheetContent
+					side="left"
+					showCloseButton={false}
+					className="w-full sm:max-w-[520px] p-0 flex flex-col gap-0"
+				>
+					<SheetTitle className="sr-only">Officer AI Assistant</SheetTitle>
 
-						{/* Header */}
-						<div className="flex items-center justify-between px-4 py-3 border-b bg-sidebar-accent/50">
-							<div className="flex items-center gap-1">
-								<Button
-									variant="ghost"
-									size="icon"
-									className="h-7 w-7"
-									onClick={() => setIsOpen(false)}
-									aria-label="Close AI Assistant"
-								>
-									<X className="w-4 h-4" />
-								</Button>
-								<div className="flex items-center gap-2">
-									<Bot className="w-5 h-5 text-tone-info" />
-									<span className="font-semibold text-sm">
-										Officer Assistant
-									</span>
-									<Badge
-										variant="secondary"
-										className="h-5 px-1.5 text-[10px] tracking-wider font-bold"
-									>
-										BETA
-									</Badge>
-								</div>
-							</div>
+					{/* Header */}
+					<div className="flex items-center justify-between px-4 py-3 border-b bg-sidebar-accent/50">
+						<div className="flex items-center gap-1">
 							<Button
 								variant="ghost"
 								size="icon"
 								className="h-7 w-7"
-								onClick={handleClearChat}
-								title="Clear chat"
-								aria-label="Clear Chat"
+								onClick={() => setIsOpen(false)}
+								aria-label="Close AI Assistant"
 							>
-								<Trash2 className="w-3.5 h-3.5" />
+								<X className="w-4 h-4" />
 							</Button>
-						</div>
-
-						{/* Beta notice */}
-						<div className="bg-ds-blue-100/50 px-4 py-1.5 border-b border-ds-blue-100 flex gap-2 items-center">
-							<AlertCircle className="w-3 h-3 text-tone-info flex-shrink-0" />
-							<p className="text-[11px] text-tone-info leading-tight">
-								Beta — double check all info. Has access to tools for searching
-								data, looking up records, and checking budgets.
-							</p>
-						</div>
-
-						{/* Status bar */}
-						<div className="px-4 py-1.5 border-b text-[11px] text-muted-foreground flex items-center justify-between">
-							<output
-								aria-live="polite"
-								className="inline-flex min-w-0 items-center gap-1.5"
-							>
-								{isLoading ? (
-									<Loader2 className="w-3 h-3 animate-spin" />
-								) : (
-									<Bot className="w-3 h-3" />
-								)}
-								{statusLabel}
-							</output>
-							<span className="text-muted-foreground/60">
-								{lastMeta?.currentDateTime || formatPacificNow()}
-							</span>
-						</div>
-
-						{/* Messages */}
-						<div
-							className="flex-1 overflow-y-auto p-4 space-y-4"
-							ref={scrollRef}
-							onScroll={handleScroll}
-							role="log"
-							aria-label="Conversation"
-							aria-busy={isLoading}
-						>
-							{messages.map((msg) => (
-								<div
-									key={msg.id}
-									className="flex flex-col gap-1 [content-visibility:auto] [contain-intrinsic-size:auto_80px]"
+							<div className="flex items-center gap-2">
+								<Bot className="w-5 h-5 text-tone-info" />
+								<span className="font-semibold text-sm">Officer Assistant</span>
+								<Badge
+									variant="secondary"
+									className="h-5 px-1.5 text-[10px] tracking-wider font-bold"
 								>
+									BETA
+								</Badge>
+							</div>
+						</div>
+						<Button
+							variant="ghost"
+							size="icon"
+							className="h-7 w-7"
+							onClick={handleClearChat}
+							title="Clear chat"
+							aria-label="Clear Chat"
+						>
+							<Trash2 className="w-3.5 h-3.5" />
+						</Button>
+					</div>
+
+					{/* Beta notice */}
+					<div className="bg-ds-blue-100/50 px-4 py-1.5 border-b border-ds-blue-100 flex gap-2 items-center">
+						<AlertCircle className="w-3 h-3 text-tone-info flex-shrink-0" />
+						<p className="text-[11px] text-tone-info leading-tight">
+							Beta — double check all info. Has access to tools for searching
+							data, looking up records, and checking budgets.
+						</p>
+					</div>
+
+					{/* Status bar */}
+					<div className="px-4 py-1.5 border-b text-[11px] text-muted-foreground flex items-center justify-between">
+						<output
+							aria-live="polite"
+							className="inline-flex min-w-0 items-center gap-1.5"
+						>
+							{isLoading ? (
+								<Loader2 className="w-3 h-3 animate-spin" />
+							) : (
+								<Bot className="w-3 h-3" />
+							)}
+							{statusLabel}
+						</output>
+						<span className="text-muted-foreground/60">
+							{lastMeta?.currentDateTime || formatPacificNow()}
+						</span>
+					</div>
+
+					{/* Messages */}
+					<div
+						className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
+						ref={scrollRef}
+						onScroll={handleScroll}
+						role="log"
+						aria-label="Conversation"
+						aria-busy={isLoading}
+					>
+						{messages.map((msg) => (
+							<div
+								key={msg.id}
+								className="flex flex-col gap-1 [content-visibility:auto] [contain-intrinsic-size:auto_80px]"
+							>
+								<div
+									className={cn(
+										"flex w-full gap-3",
+										msg.role === "user" ? "justify-end" : "justify-start",
+									)}
+								>
+									{msg.role === "assistant" && (
+										<div className="w-7 h-7 rounded-full bg-ds-blue-100 flex items-center justify-center flex-shrink-0 mt-1">
+											<Bot className="w-4 h-4 text-tone-info" />
+										</div>
+									)}
+
 									<div
 										className={cn(
-											"flex w-full gap-3",
-											msg.role === "user" ? "justify-end" : "justify-start",
+											"rounded-lg text-sm max-w-[88%] min-w-0",
+											msg.role === "user"
+												? "bg-ds-blue-700 text-on-accent p-3"
+												: "bg-muted text-foreground p-3",
 										)}
 									>
-										{msg.role === "assistant" && (
-											<div className="w-7 h-7 rounded-full bg-ds-blue-100 flex items-center justify-center flex-shrink-0 mt-1">
-												<Bot className="w-4 h-4 text-tone-info" />
-											</div>
+										{msg.role === "assistant" && msg.reasoning && (
+											<ReasoningBlock
+												content={msg.reasoning}
+												isStreaming={isReasoningActive(phase, msg.id)}
+											/>
 										)}
 
-										<div
-											className={cn(
-												"rounded-lg text-sm max-w-[88%] min-w-0",
-												msg.role === "user"
-													? "bg-ds-blue-700 text-on-accent p-3"
-													: "bg-muted text-foreground p-3",
-											)}
-										>
-											{msg.role === "assistant" && msg.reasoning && (
-												<ReasoningBlock
-													content={msg.reasoning}
-													isStreaming={isReasoningActive(phase, msg.id)}
-												/>
-											)}
-
-											{msg.content ? (
-												<MarkdownRenderer content={msg.content} />
-											) : msg.id === activeAssistantId ? (
-												<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-													<Loader2 className="w-3 h-3 animate-spin" />
-													{statusLabel}
-												</span>
-											) : null}
-										</div>
-
-										{msg.role === "user" && (
-											<div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-1">
-												<UserIcon className="w-4 h-4 text-muted-foreground" />
-											</div>
-										)}
+										{msg.content ? (
+											<MarkdownRenderer content={msg.content} />
+										) : msg.id === activeAssistantId ? (
+											<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+												<Loader2 className="w-3 h-3 animate-spin" />
+												{statusLabel}
+											</span>
+										) : null}
 									</div>
 
-									{/* Execution trace + retry */}
-									{msg.role === "assistant" && (
-										<div className="ml-10 flex items-center gap-2">
-											{(msg.steps && msg.steps.length > 0) ||
-											(msg.toolCalls && msg.toolCalls.length > 0) ? (
-												<details className="text-xs text-muted-foreground cursor-pointer group">
-													<summary className="flex items-center gap-1 hover:text-foreground select-none">
-														<span className="font-medium">
-															Trace{" "}
-															{msg.steps?.length ? `(${msg.steps.length})` : ""}
-															{msg.toolCalls &&
-																msg.toolCalls.length > 0 &&
-																` • Tools (${msg.toolCalls.length})`}
-														</span>
-														<ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
-													</summary>
-													<div className="mt-1 pl-2 border-l-2 border-border flex flex-col gap-0.5 py-1">
-														{msg.steps?.map((step, idx) => (
-															<span
-																key={`${msg.id}-step-${idx}`}
-																className="text-[11px] leading-tight"
-															>
-																{step}
-															</span>
-														))}
-														{msg.toolCalls && msg.toolCalls.length > 0 && (
-															<div className="mt-2 pt-2 border-t border-border">
-																<div className="text-[11px] font-medium text-muted-foreground mb-1">
-																	Tool Calls:
-																</div>
-																<ToolCallCards
-																	toolCalls={msg.toolCalls}
-																	toolResults={msg.toolResults || []}
-																	isActive={false}
-																/>
-															</div>
-														)}
-													</div>
-												</details>
-											) : null}
-											{msg.error && !isLoading && (
-												<Button
-													variant="outline"
-													type="button"
-													onClick={() => handleRetry(msg.id)}
-													className="inline-flex items-center gap-1 text-xs text-tone-danger hover:text-tone-danger"
-												>
-													<RotateCcw className="w-3 h-3" />
-													Retry
-												</Button>
-											)}
+									{msg.role === "user" && (
+										<div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-1">
+											<UserIcon className="w-4 h-4 text-muted-foreground" />
 										</div>
 									)}
 								</div>
-							))}
-						</div>
 
-						{/* Input area */}
-						<div className="p-3 border-t bg-background">
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									handleSubmit();
-								}}
-								className="flex gap-2 items-end"
-							>
-								<Textarea
-									ref={textareaRef}
-									value={input}
-									onChange={handleTextareaInput}
-									onKeyDown={handleKeyDown}
-									name="message"
-									aria-label="Message the Officer Assistant"
-									autoComplete="off"
-									placeholder="Ask about events, budgets, users…"
-									className="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[38px] max-h-[120px]"
-									rows={1}
-									disabled={isLoading}
-								/>
-								{isLoading ? (
-									<Button
-										type="button"
-										size="icon"
-										variant="destructive"
-										onClick={handleStop}
-										title="Stop generation"
-										aria-label="Stop Generation"
-										className="flex-shrink-0 h-[38px] w-[38px]"
-									>
-										<Square className="w-4 h-4" />
-									</Button>
-								) : (
-									<Button
-										type="submit"
-										size="icon"
-										disabled={!input.trim()}
-										aria-label="Send Message"
-										className="flex-shrink-0 h-[38px] w-[38px]"
-									>
-										<Send className="w-4 h-4" />
-									</Button>
+								{/* Execution trace + retry */}
+								{msg.role === "assistant" && (
+									<div className="ml-10 flex items-center gap-2">
+										{(msg.steps && msg.steps.length > 0) ||
+										(msg.toolCalls && msg.toolCalls.length > 0) ? (
+											<details className="text-xs text-muted-foreground cursor-pointer group">
+												<summary className="flex items-center gap-1 hover:text-foreground select-none">
+													<span className="font-medium">
+														Trace{" "}
+														{msg.steps?.length ? `(${msg.steps.length})` : ""}
+														{msg.toolCalls &&
+															msg.toolCalls.length > 0 &&
+															` • Tools (${msg.toolCalls.length})`}
+													</span>
+													<ChevronDown className="w-3 h-3 transition-transform group-open:rotate-180" />
+												</summary>
+												<div className="mt-1 pl-2 border-l-2 border-border flex flex-col gap-0.5 py-1">
+													{msg.steps?.map((step, idx) => (
+														<span
+															key={`${msg.id}-step-${idx}`}
+															className="text-[11px] leading-tight"
+														>
+															{step}
+														</span>
+													))}
+													{msg.toolCalls && msg.toolCalls.length > 0 && (
+														<div className="mt-2 pt-2 border-t border-border">
+															<div className="text-[11px] font-medium text-muted-foreground mb-1">
+																Tool Calls:
+															</div>
+															<ToolCallCards
+																toolCalls={msg.toolCalls}
+																toolResults={msg.toolResults || []}
+																isActive={false}
+															/>
+														</div>
+													)}
+												</div>
+											</details>
+										) : null}
+										{msg.error && !isLoading && (
+											<Button
+												variant="outline"
+												type="button"
+												onClick={() => handleRetry(msg.id)}
+												className="inline-flex items-center gap-1 text-xs text-tone-danger hover:text-tone-danger"
+											>
+												<RotateCcw className="w-3 h-3" />
+												Retry
+											</Button>
+										)}
+									</div>
 								)}
-							</form>
-							<p className="text-[10px] text-muted-foreground/50 mt-1 text-center">
-								Enter to send · Shift+Enter for new line
-							</p>
-						</div>
-					</SheetContent>
-				</Sheet>
-			)}
+							</div>
+						))}
+					</div>
+
+					{/* Input area */}
+					<div className="border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								handleSubmit();
+							}}
+							className="flex gap-2 items-end"
+						>
+							<Textarea
+								ref={textareaRef}
+								value={input}
+								onChange={handleTextareaInput}
+								onKeyDown={handleKeyDown}
+								name="message"
+								aria-label="Message the Officer Assistant"
+								autoComplete="off"
+								enterKeyHint="send"
+								placeholder="Ask about events, budgets, users…"
+								className="flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[38px] max-h-[120px]"
+								rows={1}
+								disabled={isLoading}
+							/>
+							{isLoading ? (
+								<Button
+									type="button"
+									size="icon"
+									variant="destructive"
+									onClick={handleStop}
+									title="Stop generation"
+									aria-label="Stop Generation"
+									className="flex-shrink-0 h-[38px] w-[38px]"
+								>
+									<Square className="w-4 h-4" />
+								</Button>
+							) : (
+								<Button
+									type="submit"
+									size="icon"
+									disabled={!input.trim()}
+									aria-label="Send Message"
+									className="flex-shrink-0 h-[38px] w-[38px]"
+								>
+									<Send className="w-4 h-4" />
+								</Button>
+							)}
+						</form>
+						<p className="text-[10px] text-muted-foreground/50 mt-1 text-center">
+							Enter to send · Shift+Enter for new line
+						</p>
+					</div>
+				</SheetContent>
+			</Sheet>
 		</>
 	);
 }

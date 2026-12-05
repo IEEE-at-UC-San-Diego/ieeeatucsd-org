@@ -147,18 +147,20 @@ export function EditUserModal({
 						<Button
 							type="submit"
 							form={`${formId}-user-form`}
-							className="h-11 flex-1 sm:h-9 sm:flex-none"
+							className="relative h-11 flex-1 sm:h-9 sm:flex-none"
 							disabled={loading}
 						>
-							{loading ? (
-								<>
-									<Loader2 className="h-4 w-4 mr-2 animate-spin" />
-									Saving…
-								</>
-							) : editingUser ? (
-								"Update User"
-							) : (
-								"Add User"
+							<span className={loading ? "invisible" : undefined}>
+								{editingUser ? "Update User" : "Add User"}
+							</span>
+							{loading && (
+								<span className="absolute inset-0 inline-flex items-center justify-center gap-1.5">
+									<Loader2
+										className="h-4 w-4 animate-spin"
+										aria-hidden="true"
+									/>
+									<span>Saving…</span>
+								</span>
 							)}
 						</Button>
 					</div>
@@ -178,19 +180,25 @@ export function EditUserModal({
 							<AvatarFallback>
 								<UserAvatarFallback
 									name={editingUser.name}
-									size="md"
-									className="h-12 w-12"
+									size="lg"
+									className="size-full"
 								/>
 							</AvatarFallback>
 						</Avatar>
 						<div className="min-w-0">
-							<p className="truncate font-semibold text-lg">
+							<p
+								className="truncate font-semibold text-lg"
+								title={editingUser.name}
+							>
 								{editingUser.name}
 							</p>
-							<p className="truncate text-sm text-muted-foreground">
+							<p
+								className="truncate text-sm text-muted-foreground"
+								title={editingUser.email}
+							>
 								{editingUser.email}
 							</p>
-							{editingUser._id === currentUserId && (
+							{(editingUser._id ?? editingUser.id) === currentUserId && (
 								<Badge variant="outline" className="mt-1">
 									You
 								</Badge>
@@ -403,12 +411,13 @@ export function EditUserModal({
 								autoComplete="off"
 								type="number"
 								value={formData.graduationYear?.toString() || ""}
-								onChange={(e) =>
+								onChange={(e) => {
+									const parsed = Number.parseInt(e.target.value, 10);
 									handleInputChange(
 										"graduationYear",
-										e.target.value ? parseInt(e.target.value) : undefined,
-									)
-								}
+										Number.isNaN(parsed) ? undefined : parsed,
+									);
+								}}
 								placeholder="e.g., 2025"
 								className="h-11 text-base sm:h-9 sm:text-sm"
 								inputMode="numeric"

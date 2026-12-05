@@ -7,11 +7,13 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { useTheme } from "next-themes";
+import { lazy, Suspense } from "react";
 import { Toaster } from "sonner";
 import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 import { ThemeMeta, ThemeProvider, ThemeScript } from "@/components/theme";
 import { AuthProvider } from "@/hooks/useAuth";
 import geistSansFont from "../assets/fonts/Geist-Variable.woff2?url";
+import geistMonoFont from "../assets/fonts/GeistMono-Variable.woff2?url";
 import ConvexProvider from "../integrations/convex/provider";
 import AppLogtoProvider from "../integrations/logto/provider";
 import appCss from "../styles.css?url";
@@ -44,14 +46,24 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			{
 				name: "viewport",
 				content:
-					"width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5",
+					"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
 			},
 			{
 				title: "IEEE UCSD Dashboard",
 			},
 			{
+				name: "color-scheme",
+				content: "light dark",
+			},
+			{
 				name: "theme-color",
+				media: "(prefers-color-scheme: light)",
 				content: "#ffffff",
+			},
+			{
+				name: "theme-color",
+				media: "(prefers-color-scheme: dark)",
+				content: "#000000",
 			},
 			{
 				name: "apple-mobile-web-app-capable",
@@ -92,6 +104,13 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			{
 				rel: "preload",
 				href: geistSansFont,
+				as: "font",
+				type: "font/woff2",
+				crossOrigin: "anonymous" as const,
+			},
+			{
+				rel: "preload",
+				href: geistMonoFont,
 				as: "font",
 				type: "font/woff2",
 				crossOrigin: "anonymous" as const,
@@ -204,6 +223,11 @@ function ThemedToaster() {
 		<Toaster
 			theme={resolvedTheme === "dark" ? "dark" : "light"}
 			position="bottom-right"
+			mobileOffset={{
+				bottom: "calc(4rem + env(safe-area-inset-bottom, 0px))",
+				left: "1rem",
+				right: "1rem",
+			}}
 			toastOptions={{
 				classNames: {
 					toast:
@@ -213,6 +237,14 @@ function ThemedToaster() {
 		/>
 	);
 }
+
+const BreakUiPlayground = import.meta.env.DEV
+	? lazy(() =>
+			import("@/components/dev/BreakUiPlayground").then((m) => ({
+				default: m.BreakUiPlayground,
+			})),
+		)
+	: null;
 
 function RootComponent() {
 	const pathname = useRouterState({
@@ -240,6 +272,11 @@ function RootComponent() {
 							<Outlet />
 						</ConfirmProvider>
 						<ThemedToaster />
+						{BreakUiPlayground && (
+							<Suspense fallback={null}>
+								<BreakUiPlayground />
+							</Suspense>
+						)}
 					</AuthProvider>
 				</ConvexProvider>
 			</AppLogtoProvider>

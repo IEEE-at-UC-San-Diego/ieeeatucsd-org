@@ -196,7 +196,7 @@ export function SponsorModal({
 					<output
 						id={`${formId}-domain-error`}
 						aria-live="polite"
-						className="block text-sm text-destructive empty:hidden"
+						className="block min-h-5 text-sm text-destructive"
 					>
 						{domainError}
 					</output>
@@ -230,7 +230,7 @@ export function SponsorModal({
 					<output
 						id={`${formId}-organizationName-error`}
 						aria-live="polite"
-						className="block text-sm text-destructive empty:hidden"
+						className="block min-h-5 text-sm text-destructive"
 					>
 						{organizationError}
 					</output>

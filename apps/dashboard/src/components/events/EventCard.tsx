@@ -111,10 +111,12 @@ export function EventCard({
 						{formatEventDate(event.startDate)} ·{" "}
 						{formatEventTime(event.startDate)}
 					</p>
-					<p className="truncate">{event.location}</p>
+					<p className="truncate" title={event.location}>
+						{event.location}
+					</p>
 					<p>
 						<span className="font-medium tabular-nums text-foreground">
-							{event.pointsToReward} pts
+							{event.pointsToReward.toLocaleString("en-US")} pts
 						</span>
 						{event.hasFood && " · Food provided"}
 					</p>

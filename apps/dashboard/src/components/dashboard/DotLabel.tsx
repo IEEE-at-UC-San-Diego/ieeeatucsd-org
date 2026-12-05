@@ -34,7 +34,7 @@ export function DotLabel({
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1.5 text-sm text-foreground",
+				"inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-foreground",
 				className,
 			)}
 		>

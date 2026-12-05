@@ -611,74 +611,69 @@ function ManageUsersPage() {
 							</span>
 
 							{filters.searchTerm && (
-								<Badge variant="secondary" className="rounded-[3px]">
-									<span className="max-w-48 truncate">
+								<Badge variant="secondary" className="gap-1.5 rounded-[3px]">
+									<span
+										className="max-w-48 truncate"
+										title={filters.searchTerm}
+									>
 										Search: “{filters.searchTerm}”
 									</span>
-									<Button
-										variant="ghost"
-										size="icon"
+									<button
 										type="button"
 										aria-label="Clear search filter"
 										onClick={() => setFilters({ ...filters, searchTerm: "" })}
-										className="ml-2 hover:text-destructive"
+										className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive"
 									>
 										<X className="h-3 w-3" />
-									</Button>
+									</button>
 								</Badge>
 							)}
 
 							{filters.roleFilter !== "all" && (
-								<Badge variant="secondary" className="rounded-[3px]">
+								<Badge variant="secondary" className="gap-1.5 rounded-[3px]">
 									Role: {filters.roleFilter}
-									<Button
-										variant="ghost"
-										size="icon"
+									<button
 										type="button"
 										aria-label="Clear role filter"
 										onClick={() =>
 											setFilters({ ...filters, roleFilter: "all" })
 										}
-										className="ml-2 hover:text-destructive"
+										className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive"
 									>
 										<X className="h-3 w-3" />
-									</Button>
+									</button>
 								</Badge>
 							)}
 
 							{filters.statusFilter !== "all" && (
-								<Badge variant="secondary" className="rounded-[3px]">
+								<Badge variant="secondary" className="gap-1.5 rounded-[3px]">
 									Status: {filters.statusFilter}
-									<Button
-										variant="ghost"
-										size="icon"
+									<button
 										type="button"
 										aria-label="Clear status filter"
 										onClick={() =>
 											setFilters({ ...filters, statusFilter: "all" })
 										}
-										className="ml-2 hover:text-destructive"
+										className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive"
 									>
 										<X className="h-3 w-3" />
-									</Button>
+									</button>
 								</Badge>
 							)}
 
 							{filters.teamFilter !== "all" && (
-								<Badge variant="secondary" className="rounded-[3px]">
+								<Badge variant="secondary" className="gap-1.5 rounded-[3px]">
 									Team: {filters.teamFilter}
-									<Button
-										variant="ghost"
-										size="icon"
+									<button
 										type="button"
 										aria-label="Clear team filter"
 										onClick={() =>
 											setFilters({ ...filters, teamFilter: "all" })
 										}
-										className="ml-2 hover:text-destructive"
+										className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive"
 									>
 										<X className="h-3 w-3" />
-									</Button>
+									</button>
 								</Badge>
 							)}
 
@@ -717,9 +712,17 @@ function ManageUsersPage() {
 					{totalPages > 1 && (
 						<div className="flex items-center justify-between">
 							<p className="text-sm tabular-nums text-muted-foreground">
-								Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}–
-								{Math.min(currentPage * ITEMS_PER_PAGE, filteredUsers.length)}{" "}
-								of {filteredUsers.length} users
+								Showing{" "}
+								{((currentPage - 1) * ITEMS_PER_PAGE + 1).toLocaleString(
+									"en-US",
+								)}
+								–
+								{Math.min(
+									currentPage * ITEMS_PER_PAGE,
+									filteredUsers.length,
+								).toLocaleString("en-US")}{" "}
+								of {filteredUsers.length.toLocaleString("en-US")}{" "}
+								{filteredUsers.length === 1 ? "user" : "users"}
 							</p>
 							<Pagination
 								currentPage={currentPage}

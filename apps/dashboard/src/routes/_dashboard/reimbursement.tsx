@@ -640,7 +640,7 @@ function ReimbursementDetailView({
 	const currentIsMileage = currentReceipt.expenseType === "mileage";
 
 	return (
-		<div className="h-[calc(100vh-3rem)] flex flex-col overflow-hidden">
+		<div className="h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
 			{/* Header */}
 			<div className="bg-muted/30 border-b px-6 py-4 flex items-center justify-between shrink-0">
 				<div className="flex items-center gap-4 min-w-0">
@@ -3687,7 +3687,7 @@ function ReimbursementPage() {
 				<SummaryStrip
 					items={[
 						{
-							label: `submitted · ${allReimbursements.length} requests`,
+							label: `submitted · ${allReimbursements.length.toLocaleString("en-US")} ${allReimbursements.length === 1 ? "request" : "requests"}`,
 							value: formatCurrencyUSD(statsTotal),
 						},
 						{ label: "pending", value: formatCurrencyUSD(statsPendingAmt) },
@@ -3709,6 +3709,7 @@ function ReimbursementPage() {
 								name="q"
 								aria-label="Search reimbursements"
 								autoComplete="off"
+								enterKeyHint="search"
 								placeholder="Search by title or department…"
 								value={searchInput}
 								onChange={(e) => {
@@ -3761,7 +3762,7 @@ function ReimbursementPage() {
 				) : filteredReimbursements.length > 0 ? (
 					<div>
 						<div
-							className="hidden items-center gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground sm:grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_7rem]"
+							className="hidden items-center gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground sm:grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem]"
 							aria-hidden
 						>
 							<span>Request</span>
@@ -3770,42 +3771,55 @@ function ReimbursementPage() {
 							<span>Status</span>
 						</div>
 						<div className="divide-y divide-border">
-							{filteredReimbursements.map((r) => (
-								<Link
-									key={r._id}
-									from={Route.fullPath}
-									to="/reimbursement"
-									search={(prev) => ({ ...prev, view: "detail", id: r._id })}
-									className="grid w-full min-h-[52px] items-center gap-x-4 px-4 py-3.5 text-left transition-colors active:bg-accent/50 sm:px-5 md:hover:bg-accent/40 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_7rem] [content-visibility:auto] [contain-intrinsic-size:auto_68px]"
-								>
-									<div className="min-w-0">
-										<p className="line-clamp-2 break-words text-sm font-medium leading-5">
-											{r.title}
-										</p>
-										<p className="mt-0.5 truncate text-xs text-muted-foreground">
-											{r.department} · {r.paymentMethod}
-										</p>
-									</div>
-
-									<div className="flex flex-col items-end gap-1.5 sm:contents">
-										<span className="hidden text-sm tabular-nums text-muted-foreground sm:block">
-											{formatDate(r._creationTime)}
-										</span>
-										<span className="text-right text-sm font-semibold tabular-nums">
-											{formatCurrencyUSD(r.totalAmount)}
-										</span>
-										<span
-											className={cn(
-												"inline-flex items-center justify-self-start whitespace-nowrap rounded-[4px] px-2 py-0.5 text-xs font-medium capitalize",
-												statusColors[r.status] ||
-													"bg-muted text-muted-foreground",
+							{filteredReimbursements.map((r) => {
+								const subtitle = [r.department, r.paymentMethod]
+									.filter(Boolean)
+									.join(" · ");
+								return (
+									<Link
+										key={r._id}
+										from={Route.fullPath}
+										to="/reimbursement"
+										search={(prev) => ({ ...prev, view: "detail", id: r._id })}
+										className="grid w-full min-h-[52px] items-center gap-x-4 px-4 py-3.5 text-left transition-colors active:bg-accent/50 sm:px-5 hover:bg-accent/40 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem] [content-visibility:auto] [contain-intrinsic-size:auto_68px]"
+									>
+										<div className="min-w-0">
+											<p
+												className="line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium leading-5"
+												title={r.title}
+											>
+												{r.title}
+											</p>
+											{subtitle && (
+												<p
+													className="mt-0.5 truncate text-xs text-muted-foreground"
+													title={subtitle}
+												>
+													{subtitle}
+												</p>
 											)}
-										>
-											{r.status}
-										</span>
-									</div>
-								</Link>
-							))}
+										</div>
+
+										<div className="flex flex-col items-end gap-1.5 sm:contents">
+											<span className="hidden text-sm tabular-nums text-muted-foreground sm:block">
+												{formatDate(r._creationTime)}
+											</span>
+											<span className="text-right text-sm font-semibold tabular-nums">
+												{formatCurrencyUSD(r.totalAmount)}
+											</span>
+											<span
+												className={cn(
+													"inline-flex items-center justify-self-start whitespace-nowrap rounded-[4px] px-2 py-0.5 text-xs font-medium capitalize",
+													statusColors[r.status] ||
+														"bg-muted text-muted-foreground",
+												)}
+											>
+												{r.status}
+											</span>
+										</div>
+									</Link>
+								);
+							})}
 						</div>
 					</div>
 				) : (

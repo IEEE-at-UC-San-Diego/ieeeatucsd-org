@@ -296,10 +296,16 @@ function EventsPage() {
 					className="w-full sm:w-auto"
 				>
 					<TabsList className="grid h-11 w-full grid-cols-2 sm:inline-flex sm:h-9 sm:w-auto">
-						<TabsTrigger value="upcoming" className="text-xs sm:text-sm">
+						<TabsTrigger
+							value="upcoming"
+							className="tabular-nums text-xs sm:text-sm"
+						>
 							Upcoming ({upcomingEvents.length})
 						</TabsTrigger>
-						<TabsTrigger value="past" className="text-xs sm:text-sm">
+						<TabsTrigger
+							value="past"
+							className="tabular-nums text-xs sm:text-sm"
+						>
 							Past ({pastEvents.length})
 						</TabsTrigger>
 					</TabsList>

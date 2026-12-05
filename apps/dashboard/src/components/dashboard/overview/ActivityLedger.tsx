@@ -6,7 +6,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { formatShortDate } from "@/lib/formatters";
+import { formatNumber, formatShortDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { InlineEmpty } from "./InlineEmpty";
 
@@ -34,16 +34,20 @@ export function ActivityLedger({ items }: { items: ActivityItem[] }) {
 				<CardTitle>Recent Activity</CardTitle>
 				<CardDescription>Your latest check-ins and requests</CardDescription>
 			</CardHeader>
-			<CardContent className="min-h-0 flex-1 overflow-y-auto scrollbar-quiet">
+			<CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet">
 				{items.length > 0 ? (
 					<ul className="divide-y divide-border">
-						{items.map((item) => {
+						{items.map((item, idx) => {
 							const config =
 								ACTIVITY_CONFIG[item.type] ?? ACTIVITY_CONFIG.event;
 							const ActivityIcon = config.icon;
+							const parsedDate = new Date(item.date);
+							const isoDate = Number.isNaN(parsedDate.getTime())
+								? undefined
+								: parsedDate.toISOString();
 							return (
 								<li
-									key={`${item.type}-${item.date}-${item.title}`}
+									key={`${item.type}-${item.date}-${item.title}-${idx}`}
 									className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
 								>
 									<span
@@ -56,21 +60,27 @@ export function ActivityLedger({ items }: { items: ActivityItem[] }) {
 									</span>
 									<div className="min-w-0 flex-1">
 										<div className="flex items-baseline justify-between gap-3">
-											<p className="truncate text-sm font-medium leading-5 text-foreground">
+											<p
+												className="truncate text-sm font-medium leading-5 text-foreground"
+												title={item.title}
+											>
 												{item.title}
 											</p>
 											{typeof item.points === "number" && item.points > 0 && (
 												<span className="shrink-0 text-xs font-semibold tabular-nums text-tone-info">
-													+{item.points}
+													+{formatNumber(item.points)}
 												</span>
 											)}
 										</div>
 										<div className="mt-0.5 flex items-baseline justify-between gap-3">
-											<p className="truncate text-xs leading-4 text-muted-foreground">
+											<p
+												className="truncate text-xs leading-4 text-muted-foreground"
+												title={item.description}
+											>
 												{item.description}
 											</p>
 											<time
-												dateTime={new Date(item.date).toISOString()}
+												dateTime={isoDate}
 												className="shrink-0 text-xs leading-4 tabular-nums text-muted-foreground"
 											>
 												{formatShortDate(item.date)}

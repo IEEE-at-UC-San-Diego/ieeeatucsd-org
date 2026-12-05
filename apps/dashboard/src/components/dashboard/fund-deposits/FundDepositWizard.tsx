@@ -485,7 +485,7 @@ export function FundDepositWizard({
 							</fieldset>
 
 							{formData.depositMethod === "other" && (
-								<div className="animate-in fade-in duration-150 motion-instant-reduce">
+								<div className="motion-surface animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-[var(--ease-out)]">
 									<Label
 										htmlFor={`${formId}-otherDepositMethod`}
 										className="sr-only"
@@ -533,7 +533,7 @@ export function FundDepositWizard({
 						</div>
 
 						{formData.isIeeeDeposit && (
-							<div className="pl-6 border-l-2 py-1 animate-in fade-in duration-150 motion-instant-reduce">
+							<div className="pl-6 border-l-2 py-1 motion-surface animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-[var(--ease-out)]">
 								<Label htmlFor={`${formId}-ieeeDepositSource`}>
 									IEEE Source
 								</Label>

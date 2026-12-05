@@ -139,6 +139,8 @@ export function CheckInModal({
 							placeholder="e.g. IEEE2024"
 							autoComplete="off"
 							autoCapitalize="characters"
+							autoCorrect="off"
+							enterKeyHint="done"
 							spellCheck={false}
 							value={code}
 							onChange={(e) => setCode(e.target.value)}
@@ -154,7 +156,7 @@ export function CheckInModal({
 						<output
 							id={`${formId}-event-code-error`}
 							aria-live="polite"
-							className="block text-xs text-destructive empty:hidden"
+							className="block min-h-4 text-xs text-destructive"
 						>
 							{error}
 						</output>

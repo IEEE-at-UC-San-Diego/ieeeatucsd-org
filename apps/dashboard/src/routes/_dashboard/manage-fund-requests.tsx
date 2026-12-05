@@ -281,7 +281,7 @@ function FundRequestDetailView({
 	};
 
 	return (
-		<div className="h-[calc(100vh-3rem)] flex flex-col overflow-hidden">
+		<div className="h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
 			{/* Header */}
 			<div className="bg-muted/30 border-b px-6 py-4 flex items-center justify-between shrink-0">
 				<div className="flex items-center gap-4 min-w-0">
@@ -773,9 +773,16 @@ function ManageFundRequestsPage() {
 			/>
 
 			<SummaryStrip
+				loading={!allRequests}
 				items={[
-					{ label: "pending review", value: stats.pendingCount },
-					{ label: "need information", value: stats.needsInfoCount },
+					{
+						label: "pending review",
+						value: stats.pendingCount.toLocaleString("en-US"),
+					},
+					{
+						label: "need information",
+						value: stats.needsInfoCount.toLocaleString("en-US"),
+					},
 					{
 						label: "pending amount",
 						value: formatCurrencyUSD(stats.pendingValue),
@@ -796,6 +803,7 @@ function ManageFundRequestsPage() {
 						name="search"
 						aria-label="Search fund requests"
 						autoComplete="off"
+						enterKeyHint="search"
 						placeholder="Search requests…"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
@@ -839,10 +847,17 @@ function ManageFundRequestsPage() {
 				className={cn(!isMobile && "rounded-md border bg-card overflow-hidden")}
 			>
 				{!allRequests ? (
-					<output className="block p-6 space-y-4" aria-live="polite">
+					<output className="block divide-y" aria-live="polite">
 						<span className="sr-only">Loading fund requests…</span>
-						{[1, 2, 3, 4, 5].map((i) => (
-							<Skeleton key={i} className="h-16 w-full" />
+						{[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+							<div key={i} className="flex items-center gap-4 p-4">
+								<div className="min-w-0 flex-1 space-y-1.5">
+									<Skeleton className="h-4 w-48 max-w-full" />
+									<Skeleton className="h-3 w-64 max-w-full" />
+								</div>
+								<Skeleton className="hidden h-5 w-20 md:block" />
+								<Skeleton className="h-5 w-16 shrink-0" />
+							</div>
 						))}
 					</output>
 				) : paginatedRequests.length > 0 && isMobile ? (
@@ -852,7 +867,7 @@ function ManageFundRequestsPage() {
 								key={request._id}
 								title={request.title}
 								subtitle={request.submittedByName || "Unknown"}
-								meta={`${DEPARTMENT_LABELS[request.department] || request.department} · ${formatDateDisplay(request.createdAt || Date.now())}`}
+								meta={`${DEPARTMENT_LABELS[request.department] || request.department} · ${formatDateDisplay(request.createdAt)}`}
 								trailing={
 									<span className="tabular-nums">
 										{formatCurrencyUSD(request.amount)}
@@ -882,11 +897,12 @@ function ManageFundRequestsPage() {
 									>
 										<div className="grid grid-cols-12 gap-4 items-center">
 											{/* Request Info */}
-											<div className="col-span-12 md:col-span-4 min-w-0">
-												<div className="flex flex-col">
+											<div className="col-span-12 md:col-span-3 min-w-0">
+												<div className="flex flex-col min-w-0">
 													<button
 														type="button"
 														className="truncate text-left font-semibold text-sm"
+														title={request.title}
 														onClick={(e) => {
 															e.stopPropagation();
 															handleViewDetail(request as FundRequestData);
@@ -894,41 +910,50 @@ function ManageFundRequestsPage() {
 													>
 														{request.title}
 													</button>
-													<span className="text-xs text-muted-foreground truncate">
+													<span
+														className="text-xs text-muted-foreground truncate"
+														title={request.purpose}
+													>
 														{request.purpose}
 													</span>
 												</div>
 											</div>
 
 											{/* Requester */}
-											<div className="col-span-6 md:col-span-2">
-												<div className="text-sm">
-													<div className="font-medium text-xs">
+											<div className="col-span-6 md:col-span-2 min-w-0">
+												<div className="min-w-0 text-sm">
+													<div
+														className="truncate font-medium text-xs"
+														title={request.submittedByName || "Unknown"}
+													>
 														{request.submittedByName || "Unknown"}
 													</div>
-													<div className="text-xs text-muted-foreground">
-														{formatDateDisplay(request.createdAt || Date.now())}
+													<div className="text-xs tabular-nums text-muted-foreground">
+														{formatDateDisplay(request.createdAt)}
 													</div>
 												</div>
 											</div>
 
 											{/* Department */}
-											<div className="col-span-6 md:col-span-2">
-												<Badge variant="outline" className="capitalize text-xs">
+											<div className="col-span-6 md:col-span-2 min-w-0">
+												<Badge
+													variant="outline"
+													className="max-w-full truncate capitalize text-xs"
+												>
 													{DEPARTMENT_LABELS[request.department] ||
 														request.department}
 												</Badge>
 											</div>
 
 											{/* Amount */}
-											<div className="col-span-4 md:col-span-1">
-												<span className="font-semibold text-sm tabular-nums">
+											<div className="col-span-4 md:col-span-2 min-w-0">
+												<span className="font-semibold text-sm tabular-nums whitespace-nowrap">
 													{formatCurrencyUSD(request.amount)}
 												</span>
 											</div>
 
 											{/* Status */}
-											<div className="col-span-4 md:col-span-2">
+											<div className="col-span-4 md:col-span-2 min-w-0">
 												<Badge
 													className={STATUS_COLORS[request.status] || ""}
 													variant="secondary"
@@ -941,7 +966,7 @@ function ManageFundRequestsPage() {
 											</div>
 
 											{/* Actions */}
-											<div className="col-span-8 md:col-span-1 flex justify-end">
+											<div className="col-span-8 md:col-span-1 flex justify-end shrink-0">
 												<div className="flex gap-1">
 													<Button
 														size="sm"

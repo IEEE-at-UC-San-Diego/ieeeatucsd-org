@@ -762,7 +762,7 @@ function FundRequestsPage() {
 
 	if (view === "form" && (!selectedRequestId || selectedRequest)) {
 		return (
-			<div className="h-[calc(100vh-3rem)] flex flex-col overflow-hidden">
+			<div className="h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
 				<div className="border-b px-4 py-4 sm:px-6 flex items-start gap-3 shrink-0">
 					<Button
 						variant="ghost"
@@ -830,6 +830,21 @@ function FundRequestsPage() {
 				/>
 
 				{/* Budget Tracking Section */}
+				{hasOfficerAccess &&
+					budgetStatsEvents === undefined &&
+					budgetStatsProjects === undefined &&
+					budgetStatsInternal === undefined && (
+						<div className="space-y-4">
+							<h2 className="text-base font-semibold text-foreground">
+								Department Budgets
+							</h2>
+							<div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
+								{[0, 1, 2].map((i) => (
+									<Skeleton key={i} className="h-40 w-full rounded-md" />
+								))}
+							</div>
+						</div>
+					)}
 				{hasOfficerAccess && budgetsConfigured && (
 					<div className="space-y-4">
 						<h2 className="text-base font-semibold text-foreground">
@@ -865,19 +880,25 @@ function FundRequestsPage() {
 						</div>
 					</div>
 				)}
-				{hasOfficerAccess && !budgetsConfigured && (
-					<div className="flex flex-col gap-3 rounded-md border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<h2 className="font-medium text-balance">
-								Department Budgets Aren’t Configured
-							</h2>
-							<p className="mt-1 text-sm text-muted-foreground">
-								Events, Projects, and Internal Operations need starting budgets.
-								Ask the Treasurer to configure them.
-							</p>
+				{hasOfficerAccess &&
+					!budgetsConfigured &&
+					!(
+						budgetStatsEvents === undefined &&
+						budgetStatsProjects === undefined &&
+						budgetStatsInternal === undefined
+					) && (
+						<div className="flex flex-col gap-3 rounded-md border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+							<div>
+								<h2 className="font-medium text-balance">
+									Department Budgets Aren’t Configured
+								</h2>
+								<p className="mt-1 text-sm text-muted-foreground">
+									Events, Projects, and Internal Operations need starting
+									budgets. Ask the Treasurer to configure them.
+								</p>
+							</div>
 						</div>
-					</div>
-				)}
+					)}
 
 				{/* Filters and Search */}
 				{!isTrueZeroState && (
@@ -1064,7 +1085,10 @@ function FundRequestsPage() {
 												</Badge>
 											</div>
 
-											<p className="text-sm text-muted-foreground line-clamp-2 md:line-clamp-1">
+											<p
+												className="text-sm text-muted-foreground line-clamp-2 md:line-clamp-1 [overflow-wrap:anywhere]"
+												title={r.purpose}
+											>
 												{r.purpose}
 											</p>
 
@@ -1094,11 +1118,14 @@ function FundRequestsPage() {
 											{r.status === "needs_info" && r.infoRequestNotes && (
 												<div className="mt-2 p-2 bg-ds-amber-100/50 rounded border border-ds-amber-100/50 flex items-start gap-2">
 													<AlertCircle className="w-3.5 h-3.5 text-tone-warning flex-shrink-0 mt-0.5" />
-													<div>
+													<div className="min-w-0">
 														<span className="text-xs font-semibold text-tone-warning block mb-0.5">
 															Action Required
 														</span>
-														<p className="text-xs text-tone-warning line-clamp-1">
+														<p
+															className="text-xs text-tone-warning line-clamp-1 [overflow-wrap:anywhere]"
+															title={r.infoRequestNotes}
+														>
 															{r.infoRequestNotes}
 														</p>
 													</div>
@@ -1150,9 +1177,14 @@ function FundRequestsPage() {
 				{filteredRequests.length > ITEMS_PER_PAGE && (
 					<div className="flex flex-col sm:flex-row items-center justify-between gap-4">
 						<p className="text-sm text-muted-foreground tabular-nums">
-							Showing {(page - 1) * ITEMS_PER_PAGE + 1} to{" "}
-							{Math.min(page * ITEMS_PER_PAGE, filteredRequests.length)} of{" "}
-							{filteredRequests.length} requests
+							Showing{" "}
+							{((page - 1) * ITEMS_PER_PAGE + 1).toLocaleString("en-US")} to{" "}
+							{Math.min(
+								page * ITEMS_PER_PAGE,
+								filteredRequests.length,
+							).toLocaleString("en-US")}{" "}
+							of {filteredRequests.length.toLocaleString("en-US")}{" "}
+							{filteredRequests.length === 1 ? "request" : "requests"}
 						</p>
 						<Pagination
 							currentPage={page}

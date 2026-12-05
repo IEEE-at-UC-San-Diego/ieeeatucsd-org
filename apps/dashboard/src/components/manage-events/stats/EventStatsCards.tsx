@@ -1,5 +1,5 @@
 import { SummaryStrip } from "@/components/dashboard/SummaryStrip";
-import { formatNumber } from "@/lib/formatters";
+import { formatNumber, pluralize } from "@/lib/formatters";
 import type { EventStats } from "../types";
 
 interface EventStatsCardsProps {
@@ -15,9 +15,15 @@ export function EventStatsCards({
 		<SummaryStrip
 			loading={loading}
 			items={[
-				{ label: "events", value: formatNumber(stats.totalEvents) },
+				{
+					label: pluralize(stats.totalEvents, "event"),
+					value: formatNumber(stats.totalEvents),
+				},
 				{ label: "published", value: formatNumber(stats.publishedEvents) },
-				{ label: "attendees", value: formatNumber(stats.totalAttendees) },
+				{
+					label: pluralize(stats.totalAttendees, "attendee"),
+					value: formatNumber(stats.totalAttendees),
+				},
 			]}
 		/>
 	);

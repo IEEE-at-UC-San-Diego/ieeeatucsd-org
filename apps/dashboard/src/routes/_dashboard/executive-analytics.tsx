@@ -490,6 +490,8 @@ function ExecutiveAnalyticsPage() {
 												fill="var(--chart-1)"
 												radius={[6, 6, 0, 0]}
 												isAnimationActive={!prefersReducedMotion}
+												animationDuration={220}
+												animationEasing="ease-out"
 											/>
 											<Bar
 												dataKey="attendees"
@@ -497,6 +499,8 @@ function ExecutiveAnalyticsPage() {
 												fill="var(--chart-2)"
 												radius={[6, 6, 0, 0]}
 												isAnimationActive={!prefersReducedMotion}
+												animationDuration={220}
+												animationEasing="ease-out"
 											/>
 										</BarChart>
 									</ResponsiveContainer>
@@ -553,6 +557,8 @@ function ExecutiveAnalyticsPage() {
 											outerRadius={isMobile ? 64 : 74}
 											paddingAngle={4}
 											isAnimationActive={!prefersReducedMotion}
+											animationDuration={220}
+											animationEasing="ease-out"
 										>
 											{activeEventTypes.map((entry, index) => (
 												<Cell

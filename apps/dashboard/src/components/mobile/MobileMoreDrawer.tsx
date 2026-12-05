@@ -107,7 +107,7 @@ export function MobileMoreDrawer({
 													to={item.href}
 													onClick={close}
 													className={cn(
-														"flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition-colors active:bg-muted",
+														"motion-press flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] active:bg-muted",
 														active && "bg-ds-blue-100/70 text-tone-link",
 													)}
 													aria-current={active ? "page" : undefined}
@@ -155,7 +155,7 @@ export function MobileMoreDrawer({
 									<Link
 										to="/settings"
 										onClick={close}
-										className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 active:bg-muted"
+										className="motion-press flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] active:bg-muted"
 									>
 										<span className="flex size-9 items-center justify-center rounded-lg bg-background">
 											<Settings className="size-5 text-muted-foreground" />
@@ -191,7 +191,7 @@ export function MobileMoreDrawer({
 											return;
 										void signOut();
 									}}
-									className="flex w-full min-h-[52px] items-center gap-3 px-3.5 py-2.5 text-destructive active:bg-muted"
+									className="motion-press flex w-full min-h-[52px] items-center gap-3 px-3.5 py-2.5 text-destructive transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] active:bg-muted"
 								>
 									<span className="flex size-9 items-center justify-center rounded-lg bg-background">
 										<LogOut className="size-5" />
