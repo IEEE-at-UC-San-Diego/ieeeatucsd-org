@@ -61,10 +61,13 @@ services:
     environment:
       PORT: 4323
       HOST: 0.0.0.0
-      # DEPLOY_CONVEX is omitted on purpose: local compose must not push
-      # Convex functions. Dokploy production sets it on the dashboard app.
-      CONVEX_SELF_HOSTED_URL: ${CONVEX_SELF_HOSTED_URL}
-      CONVEX_SELF_HOSTED_ADMIN_KEY: ${CONVEX_SELF_HOSTED_ADMIN_KEY}
+      # Auto-deploys Convex on start whenever CONVEX_SELF_HOSTED_ADMIN_KEY and
+      # a Convex URL are set. Set DEPLOY_CONVEX=0 locally to opt out, or
+      # DEPLOY_CONVEX=1 to require credentials and fail if they are missing.
+      DEPLOY_CONVEX: ${DEPLOY_CONVEX:-}
+      CONVEX_SELF_HOSTED_URL: ${CONVEX_SELF_HOSTED_URL:-}
+      CONVEX_SELF_HOSTED_ADMIN_KEY: ${CONVEX_SELF_HOSTED_ADMIN_KEY:-}
+      VITE_CONVEX_URL: ${VITE_CONVEX_URL:-}
       LOGTO_ENDPOINT: ${LOGTO_ENDPOINT}
       LOGTO_APP_ID: ${LOGTO_APP_ID}
       LOGTO_M2M_APP_ID: ${LOGTO_M2M_APP_ID}

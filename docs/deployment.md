@@ -31,26 +31,28 @@ Configure these in Dokploy **Build Time Arguments** or Docker Compose `build.arg
 - `VITE_LOGTO_DIRECT_SIGN_IN_TARGET`
 - `VITE_GOOGLE_MAPS_API_KEY`
 
-### Dashboard Convex deploy (Dokploy production only)
+### Dashboard Convex deploy (automatic in production)
 
-Set these on the **dashboard** application **Environment Variables** (runtime), not as build arguments, and not on the website app.
+Set these as runtime environment variables on the **dashboard** service (or in the Dokploy Compose environment when deploying [`docker-compose.yml`](../docker-compose.yml)), not as build arguments, and not on the website service.
 
-| Variable | Where in Dokploy | Required when |
+| Variable | Where in Dokploy | Behavior |
 | --- | --- | --- |
-| `DEPLOY_CONVEX=1` | Dashboard **Environment Variables** | Production Dokploy deploys |
-| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Dashboard **Environment Variables** (secret) | `DEPLOY_CONVEX=1` |
-| `CONVEX_SELF_HOSTED_URL` | Dashboard **Environment Variables** | Optional if it is already set and matches the Convex HTTP URL |
-| `LOGTO_ENDPOINT` + `LOGTO_APP_ID` | Dashboard **Environment Variables** | `DEPLOY_CONVEX=1` (`convex/auth.config.ts` reads them at push time) |
+| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Compose / Dashboard **Environment Variables** (secret) | When set alongside a Convex URL, triggers automatic Convex deploy on every container start |
+| `CONVEX_SELF_HOSTED_URL` | Compose / Dashboard **Environment Variables** | Preferred Convex HTTP URL (falls back to `VITE_CONVEX_URL` if unset) |
+| `DEPLOY_CONVEX` | Optional override | Unset = auto-deploy when `CONVEX_SELF_HOSTED_ADMIN_KEY` is set; `0` = skip; `1` = require credentials and fail if missing |
 
-The dashboard container entrypoint (`scripts/start-dashboard.mjs`) pushes Convex, then starts the Node server:
+`convex/auth.config.ts` evaluates in Convex's runtime against the **Convex deployment's own** environment variables, so `LOGTO_ENDPOINT`, `LOGTO_APP_ID`, and `CONVEX_SESSION_SECRET` must also be configured on the self-hosted Convex backend itself.
 
-- `DEPLOY_CONVEX` unset / `0` (CI image builds, local compose): skip Convex and start the server.
-- `DEPLOY_CONVEX=1` without URL or admin key: exit non-zero and the container does not start.
-- `DEPLOY_CONVEX=1` with credentials: `pnpm exec convex deploy -y`. A failed push fails container start, so the Dokploy deploy is unhealthy.
+The dashboard container entrypoint (`scripts/start-dashboard.mjs`) pushes Convex via the local `convex` CLI binary (`node ./node_modules/convex/bin/main.js deploy -y --typecheck disable --codegen disable`), then starts the Node server:
 
-The push runs at **container start**, not during `docker build`. Dokploy's default Dockerfile builder reuses cached `RUN` layers when source and build args are unchanged (`--no-cache` only if Clean Cache is enabled). Registry and Swarm rollbacks restart a previous image and do not rebuild, so a build-time `convex deploy` would stay on the newer schema. Start-time push uses the `convex/` tree baked into that image, so a rollback to release A also pushes A's functions.
+- `DEPLOY_CONVEX=0` (or `false`/`no`/`off`): skip Convex and start the server even if credentials are present (useful for local Compose testing against a `.env` that has production keys).
+- `DEPLOY_CONVEX` unset without `CONVEX_SELF_HOSTED_ADMIN_KEY`: skip Convex and start the server.
+- `DEPLOY_CONVEX` unset with `CONVEX_SELF_HOSTED_ADMIN_KEY` (and URL): deploy automatically on every start. If the admin key is set without a Convex URL, exit non-zero before starting the server.
+- `DEPLOY_CONVEX=1` (or `true`/`yes`/`on`): require both URL and admin key and deploy; exit non-zero if either is missing or if the push fails.
 
-Do not set `DEPLOY_CONVEX` on the website app. This backend is **self-hosted Convex**, not Convex Cloud. There is no `CONVEX_DEPLOY_KEY`.
+The push runs at **container start**, not during `docker build`. Dokploy's default Dockerfile/Compose builder reuses cached `RUN` layers when source and build args are unchanged (`--no-cache` only if Clean Cache is enabled). Registry and Swarm rollbacks restart a previous image and do not rebuild, so a build-time `convex deploy` would stay on the newer schema. Start-time push uses the `convex/` tree baked into that image, so a rollback to release A also pushes A's functions.
+
+Do not pass `CONVEX_SELF_HOSTED_ADMIN_KEY` to the website service. This backend is **self-hosted Convex**, not Convex Cloud. There is no `CONVEX_DEPLOY_KEY`.
 
 ### Runtime-only secrets
 
@@ -80,7 +82,17 @@ Compose passes only browser-visible values through `build.args`. Private configu
 
 ## Dokploy configuration
 
-### Website application
+### Docker Compose service (recommended)
+
+Point a Dokploy **Compose** service at the root [`docker-compose.yml`](../docker-compose.yml) and configure the environment variables in Dokploy:
+
+- Set `CONVEX_SELF_HOSTED_ADMIN_KEY` and `CONVEX_SELF_HOSTED_URL` (or `VITE_CONVEX_URL`) in the Compose environment. `docker-compose.yml` forwards `CONVEX_SELF_HOSTED_ADMIN_KEY` only to the `dashboard` service, so Convex functions and schema deploy automatically once per Dokploy deployment.
+- Leave `DEPLOY_CONVEX` unset (auto-deploy when credentials are present), or set `DEPLOY_CONVEX=1` to make startup fail loudly if the admin key is ever accidentally removed.
+- For local `docker compose up dashboard` when your `.env` contains production credentials, set `DEPLOY_CONVEX=0` to skip pushing.
+
+### Separate Dockerfile applications (alternative)
+
+#### Website application
 
 | Dokploy field | Value |
 | --- | --- |
@@ -91,7 +103,7 @@ Compose passes only browser-visible values through `build.args`. Private configu
 | Application port | `4321` |
 | Health path | `/api/health` |
 
-### Dashboard application
+#### Dashboard application
 
 | Dokploy field | Value |
 | --- | --- |
@@ -102,7 +114,7 @@ Compose passes only browser-visible values through `build.args`. Private configu
 | Application port | `4323` |
 | Health path | `/api/health` |
 
-On the dashboard app only, add runtime environment variables `DEPLOY_CONVEX=1` and `CONVEX_SELF_HOSTED_ADMIN_KEY`. If the Convex HTTP URL is not already present as `CONVEX_SELF_HOSTED_URL`, set that too. Leave all three unset on the website app so functions deploy exactly once.
+On the dashboard app only, add runtime environment variable `CONVEX_SELF_HOSTED_ADMIN_KEY` (and `CONVEX_SELF_HOSTED_URL` or `VITE_CONVEX_URL`). Optionally set `DEPLOY_CONVEX=1` to fail startup if credentials are missing. Leave `CONVEX_SELF_HOSTED_ADMIN_KEY` unset on the website app so functions deploy exactly once.
 
 ## Rollout checklist
 
@@ -110,7 +122,7 @@ On the dashboard app only, add runtime environment variables `DEPLOY_CONVEX=1` a
 2. Classify every variable as build-time public, dashboard Convex-deploy secret, or runtime secret.
 3. Merge this repository change after CI passes.
 4. Update Dokploy website build arguments to public values only.
-5. On the dashboard app, set public `VITE_*` build arguments and runtime `DEPLOY_CONVEX=1` plus `CONVEX_SELF_HOSTED_ADMIN_KEY` (secret).
+5. In the Dokploy Compose environment (or dashboard app runtime env), ensure `CONVEX_SELF_HOSTED_ADMIN_KEY` (secret) and `CONVEX_SELF_HOSTED_URL` (or `VITE_CONVEX_URL`) are set, and optionally set `DEPLOY_CONVEX=1` so missing credentials fail fast.
 6. Confirm remaining runtime secrets are present, including `LOGTO_ENDPOINT` and `LOGTO_APP_ID`.
 7. Redeploy website, verify health, public pages, sponsor form, and server APIs.
 8. Redeploy dashboard, confirm the **container** log contains `Deploying Convex functions and schema to …`, then verify health, sign-in, Convex, onboarding, email actions, and file workflows.
@@ -129,7 +141,7 @@ A build-time `convex deploy` would therefore stay on the newer schema when the d
 1. Roll back the dashboard application to the previous successful deployment (or redeploy that commit).
 2. Confirm the container log for the rolled-back image contains `Deploying Convex functions and schema to …` and that the push finished before `/api/health` became ready.
 3. Restore the previous build-argument configuration only if the old Dockerfile required different public `VITE_*` / `PUBLIC_*` values.
-4. Keep runtime variables in place, including `DEPLOY_CONVEX=1` and `CONVEX_SELF_HOSTED_ADMIN_KEY`. Do not unset `DEPLOY_CONVEX` during a rollback.
+4. Keep runtime variables in place, including `CONVEX_SELF_HOSTED_ADMIN_KEY` (and `DEPLOY_CONVEX=1` if set). Do not set `DEPLOY_CONVEX=0` during a rollback.
 5. Website-only rollback does not change Convex. Always roll the dashboard back when the functions must match an older UI.
 
 ## Health checks

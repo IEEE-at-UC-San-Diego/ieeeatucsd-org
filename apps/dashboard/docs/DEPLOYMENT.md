@@ -4,20 +4,17 @@ Shared Docker targets, Dokploy fields, and build-time vs runtime variable policy
 
 ## Convex functions (Dokploy)
 
-Convex is **self-hosted**. Functions and schema live in `apps/dashboard/convex/` and are not deployed by the website image.
+Convex is **self-hosted**. Functions and schema live in `apps/dashboard/convex/` and are deployed by the `dashboard` container on startup before the Node server listens.
 
-Today a Dokploy deploy builds the website and dashboard images only. `convex deploy` is a separate CLI step (`CONVEX_SELF_HOSTED_URL=… CONVEX_SELF_HOSTED_ADMIN_KEY=… pnpm exec convex deploy -y` from `apps/dashboard`). The dashboard container now runs that step on start when `DEPLOY_CONVEX=1`.
-
-Set these on the **dashboard** Dokploy application **Environment Variables** (not build arguments, not on the website app):
+Set these in your Dokploy Compose environment (or dashboard application **Environment Variables**, not build arguments):
 
 | Variable | Value |
 | --- | --- |
-| `DEPLOY_CONVEX` | `1` |
-| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Admin key from the self-hosted Convex instance (secret) |
-| `CONVEX_SELF_HOSTED_URL` | Convex HTTP URL, if it is not already set |
-| `LOGTO_ENDPOINT` / `LOGTO_APP_ID` | Required by `convex/auth.config.ts` at push time |
+| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Admin key from the self-hosted Convex instance (secret). When set alongside a Convex URL, Convex deploys automatically on container start. |
+| `CONVEX_SELF_HOSTED_URL` | Convex HTTP URL (falls back to `VITE_CONVEX_URL` if unset) |
+| `DEPLOY_CONVEX` | Optional: leave unset for auto-deploy when credentials are present, `0` to skip locally, or `1` to fail if credentials are missing |
 
-CI docker jobs only build the image and do not start it, so they never push. Local compose leaves `DEPLOY_CONVEX` unset and the start wrapper skips. A production start with the flag set and a missing key or a failed `convex deploy` exits before the server listens.
+CI docker jobs only build the image and do not start it, so they never push. For local Docker Compose runs with production credentials in `.env`, set `DEPLOY_CONVEX=0` so the start wrapper skips pushing. A failed `convex deploy` exits before the server listens so Dokploy marks the deployment unhealthy.
 
 ## Quick Start
 
@@ -97,7 +94,7 @@ docker build -t dashboard . --target dashboard \
   # ... additional build args
 ```
 
-Production Dokploy sets `DEPLOY_CONVEX=1` as a **runtime** environment variable. Omit it locally; the start wrapper logs `Skipping Convex deploy` and continues.
+When `CONVEX_SELF_HOSTED_ADMIN_KEY` and a Convex URL (`CONVEX_SELF_HOSTED_URL` or `VITE_CONVEX_URL`) are set at runtime, the container deploys Convex functions automatically before starting the server. Set `DEPLOY_CONVEX=0` locally to skip the push.
 
 ### Run
 

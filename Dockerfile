@@ -115,8 +115,10 @@ RUN --mount=type=cache,target=/app/.turbo,id=turbo-dashboard \
 # Keep convex/ and the start wrapper in the portable image so the
 # container can push functions at start. A build-time RUN is cacheable
 # and Dokploy rollbacks reuse the previous image without rebuilding.
+# Remove any copies pnpm deploy already placed before copying so cp -a
+# replaces the directories instead of nesting scripts/scripts or convex/convex.
 RUN pnpm --filter=@ieeeatucsd/dashboard --prod deploy --legacy /prod/dashboard \
-    && rm -rf /prod/dashboard/.output \
+    && rm -rf /prod/dashboard/.output /prod/dashboard/scripts /prod/dashboard/convex \
     && cp -a /app/apps/dashboard/.output /prod/dashboard/.output \
     && cp -a /app/apps/dashboard/scripts /prod/dashboard/scripts \
     && cp -a /app/apps/dashboard/convex /prod/dashboard/convex
