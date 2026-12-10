@@ -1,14 +1,12 @@
 ---
-description: Require agents to load pstack poteto-mode and follow its playbooks before acting in this repo.
+description: When the pstack poteto-mode skill is installed, read it and follow its playbooks; otherwise proceed normally.
 alwaysApply: true
 ---
 
-# Poteto mode (required)
+# Poteto mode (when available)
 
-Before planning, editing, or running commands in this repository, read and follow **pstack poteto-mode**:
+If **pstack poteto-mode** is present in this environment, **read** the skill file at the resolved path, then follow it and its playbooks. If the skill is not installed, ignore this rule and work as usual.
 
-`~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md`
+**Locate the skill:** search the pstack plugin cache for `skills/poteto-mode/SKILL.md` (example absolute path on Cursor Cloud: `~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md`).
 
-(Path pattern: pstack plugin cache `skills/poteto-mode/SKILL.md`.)
-
-Use the playbook under `playbooks/` that matches the task (for example `playbooks/opening-a-pr.md` when opening a PR). If no playbook fits, follow poteto-mode’s **figure-it-out** routing.
+When the file exists, read it before planning, editing, or running commands. Use the matching playbook under `playbooks/` next to that skill (for example `playbooks/opening-a-pr.md` when opening a PR). If no playbook fits, follow poteto-mode’s **figure-it-out** routing.

@@ -1,12 +1,12 @@
 # AGENTS.md
 
-## Poteto mode (required)
+## Poteto mode (when available)
 
-Before planning, editing, or running commands in this repository, load and follow **pstack poteto-mode** and its playbooks.
+When the **pstack poteto-mode** skill is installed in your environment, **read** that skill file and follow it and its playbooks. If the skill is missing, proceed normally with no extra poteto-mode steps.
 
-- **Skill:** `~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md` (pstack plugin cache: `skills/poteto-mode/SKILL.md`)
-- **Playbooks:** `playbooks/<task>.md` next to that skill (for example `playbooks/opening-a-pr.md` when opening a PR)
-- Match the task to a playbook in poteto-mode; if none fits, follow poteto-mode’s **figure-it-out** routing.
+- **Find the skill:** pstack plugin cache path pattern `skills/poteto-mode/SKILL.md` (on Cursor Cloud an example is `~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md`)
+- **When the file exists:** read it before planning, editing, or running commands; use `playbooks/<task>.md` beside that skill (for example `playbooks/opening-a-pr.md` when opening a PR)
+- **Playbook fallback:** if no playbook fits, follow poteto-mode’s **figure-it-out** routing
 
 ## Cursor Cloud specific instructions
 
