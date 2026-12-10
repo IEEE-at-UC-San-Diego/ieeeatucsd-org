@@ -86,8 +86,13 @@ export const getPublished = query({
 });
 
 export const getSections = query({
-  args: { constitutionId: v.id("constitutions") },
+  args: {
+    logtoId: v.string(),
+    authToken: v.string(),
+    constitutionId: v.id("constitutions"),
+  },
   handler: async (ctx, args) => {
+    await requireOfficerAccess(ctx, args.logtoId, args.authToken);
     const constitution = await ctx.db.get(args.constitutionId);
     if (!constitution) return [];
     return constitution.sections || [];

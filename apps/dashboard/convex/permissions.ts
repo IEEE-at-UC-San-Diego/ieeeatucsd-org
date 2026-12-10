@@ -329,6 +329,23 @@ export async function requireSponsor(
 }
 
 /**
+ * Verify a trusted server caller using the shared CONVEX_SESSION_SECRET.
+ */
+export function assertServerWriter(provided: string | undefined) {
+  const expected = process.env.CONVEX_SESSION_SECRET;
+  if (!expected || !provided || provided.length !== expected.length) {
+    throw new Error("Unauthorized");
+  }
+  let diff = 0;
+  for (let i = 0; i < expected.length; i += 1) {
+    diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  if (diff !== 0) {
+    throw new Error("Unauthorized");
+  }
+}
+
+/**
  * Check if the current user owns a resource or has admin access.
  */
 export async function requireOwnerOrAdmin(
