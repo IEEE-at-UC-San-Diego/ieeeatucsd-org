@@ -40,11 +40,13 @@ export async function syncGoogleGroupsForRoleWithAudit(
 		const googleResults = await syncGoogleGroupsForRole(normalizedEmail, role);
 		const createGgFn =
 			"googleGroupAssignments:create" as unknown as FunctionReference<"mutation">;
+		const serverSecret = process.env.CONVEX_SESSION_SECRET ?? "";
 
 		await Promise.all(
 			googleResults.map(async (result: GoogleGroupAuditResult) => {
 				try {
 					await convex.mutation(createGgFn, {
+						serverSecret,
 						email: normalizedEmail,
 						googleGroup: result.group,
 						role,
