@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Poteto mode (when available)
+
+When the **pstack poteto-mode** skill is installed in your environment, **read** that skill file and follow it and its playbooks. If the skill is missing, proceed normally with no extra poteto-mode steps.
+
+- **Find the skill:** pstack plugin cache path pattern `skills/poteto-mode/SKILL.md` (on Cursor Cloud an example is `~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md`)
+- **When the file exists:** read it before planning, editing, or running commands; use `playbooks/<task>.md` beside that skill (for example `playbooks/opening-a-pr.md` when opening a PR)
+- **Playbook fallback:** if no playbook fits, follow poteto-mode’s **figure-it-out** routing
+
 ## Cursor Cloud specific instructions
 
 This is a pnpm + Turborepo monorepo with two runnable apps: the public **website** (`apps/website`, Astro SSR) and the internal **dashboard** (`apps/dashboard`, TanStack Start). Standard commands live in the root `README.md`, `apps/dashboard/README.md`, and root `package.json` scripts — use those; the notes below only cover non-obvious cloud gotchas.
