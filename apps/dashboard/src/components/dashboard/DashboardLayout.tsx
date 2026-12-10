@@ -180,7 +180,7 @@ export function DashboardLayout() {
 	}
 
 	return (
-		<SidebarProvider>
+		<SidebarProvider className="h-dvh overflow-hidden">
 			<SkipToContentLink />
 			<AppSidebar currentPath={location.pathname} />
 			<SidebarInset className="max-w-full overflow-hidden">
