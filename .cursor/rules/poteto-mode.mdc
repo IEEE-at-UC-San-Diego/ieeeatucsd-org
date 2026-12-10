@@ -1,0 +1,14 @@
+---
+description: Require agents to load pstack poteto-mode and follow its playbooks before acting in this repo.
+alwaysApply: true
+---
+
+# Poteto mode (required)
+
+Before planning, editing, or running commands in this repository, read and follow **pstack poteto-mode**:
+
+`~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md`
+
+(Path pattern: pstack plugin cache `skills/poteto-mode/SKILL.md`.)
+
+Use the playbook under `playbooks/` that matches the task (for example `playbooks/opening-a-pr.md` when opening a PR). If no playbook fits, follow poteto-mode’s **figure-it-out** routing.

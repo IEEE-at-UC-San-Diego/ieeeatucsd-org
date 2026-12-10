@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Poteto mode (required)
+
+Before planning, editing, or running commands in this repository, load and follow **pstack poteto-mode** and its playbooks.
+
+- **Skill:** `~/.cursor/plugins/cache/cursor-public/9717366/bcb1b6a7e2ff21ce0adcc5810bf5fbfb5879805a/skills/poteto-mode/SKILL.md` (pstack plugin cache: `skills/poteto-mode/SKILL.md`)
+- **Playbooks:** `playbooks/<task>.md` next to that skill (for example `playbooks/opening-a-pr.md` when opening a PR)
+- Match the task to a playbook in poteto-mode; if none fits, follow poteto-mode’s **figure-it-out** routing.
+
 ## Cursor Cloud specific instructions
 
 This is a pnpm + Turborepo monorepo with two runnable apps: the public **website** (`apps/website`, Astro SSR) and the internal **dashboard** (`apps/dashboard`, TanStack Start). Standard commands live in the root `README.md`, `apps/dashboard/README.md`, and root `package.json` scripts — use those; the notes below only cover non-obvious cloud gotchas.
