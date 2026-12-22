@@ -54,8 +54,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthedQuery } from "@/hooks/useAuthedConvex";
 import {
-	getMajorNormalizationMap,
-	getUniqueNormalizedMajors,
+	getMajorFilterData,
 	normalizeMajorName,
 } from "@/lib/majorNormalization";
 import { downloadFileFromUrl } from "@/lib/resumeUpload";
@@ -135,9 +134,9 @@ export default function ResumeDatabaseContent() {
 		[resumeUsers],
 	);
 
-	const majorNormalizationMap = useMemo(() => {
+	const { majorNormalizationMap, uniqueMajors } = useMemo(() => {
 		const allMajors = users.map((u) => u.major).filter((m): m is string => !!m);
-		return getMajorNormalizationMap(allMajors, 0.8);
+		return getMajorFilterData(allMajors, 0.8);
 	}, [users]);
 
 	const getNormalizedMajor = useCallback(
@@ -195,13 +194,6 @@ export default function ResumeDatabaseContent() {
 		users,
 		getNormalizedMajor,
 	]);
-
-	const uniqueMajors = useMemo(() => {
-		return getUniqueNormalizedMajors(
-			users.map((u) => u.major),
-			0.8,
-		);
-	}, [users]);
 
 	const uniqueYears = useMemo(() => {
 		const years = users
