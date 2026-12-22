@@ -140,6 +140,70 @@ describe("VcoDeadlines finals week", () => {
 });
 
 describe("VcoDeadlines event display formatting", () => {
+	it("reuses each formatter until its time zone is evicted", () => {
+		const DateTimeFormat = Intl.DateTimeFormat;
+		let constructions = 0;
+		const format = (timeZone: string) => {
+			const ms = Date.UTC(2026, 0, 1);
+			VcoDeadlines.toCalendarDate(ms, timeZone);
+			VcoDeadlines.formatEventDate(ms, timeZone);
+			VcoDeadlines.formatEventTime(ms, timeZone);
+		};
+		try {
+			Intl.DateTimeFormat = new Proxy(DateTimeFormat, {
+				construct(target, args) {
+					constructions++;
+					return Reflect.construct(target, args);
+				},
+			});
+			format("Asia/Tokyo");
+			format("Europe/Paris");
+			format("Asia/Tokyo");
+			expect(constructions).toBe(6);
+
+			for (let i = 1; i <= 8; i++) format(`Etc/GMT+${i}`);
+			constructions = 0;
+			format("Asia/Tokyo");
+			expect(constructions).toBe(3);
+		} finally {
+			Intl.DateTimeFormat = DateTimeFormat;
+		}
+	});
+
+	it("keeps calendar dates and labels in the requested time zone", () => {
+		const ms = Date.parse("2026-01-01T02:15:00Z");
+		const labels = (zone?: string) => [
+			VcoDeadlines.toCalendarDate(ms, zone),
+			VcoDeadlines.formatEventDate(ms, zone),
+			VcoDeadlines.formatEventTime(ms, zone),
+		];
+		const pacific = [d(2025, 12, 31), "Dec 31, 2025", "6:15 PM"];
+		expect(labels()).toEqual(pacific);
+		expect(labels("UTC")).toEqual([d(2026, 1, 1), "Jan 1, 2026", "2:15 AM"]);
+		expect(labels(VcoDeadlines.TIME_ZONE)).toEqual(pacific);
+	});
+
+	it("tracks both Pacific daylight saving transitions", () => {
+		const time = (iso: string) => VcoDeadlines.formatEventTime(Date.parse(iso));
+		expect(time("2026-03-08T09:59:00Z")).toBe("1:59 AM");
+		expect(time("2026-03-08T10:00:00Z")).toBe("3:00 AM");
+		expect(time("2026-11-01T08:59:00Z")).toBe("1:59 AM");
+		expect(time("2026-11-01T09:00:00Z")).toBe("1:00 AM");
+	});
+
+	it("preserves invalid input errors and the empty time shortcut", () => {
+		for (const format of [
+			VcoDeadlines.toCalendarDate,
+			VcoDeadlines.formatEventDate,
+			VcoDeadlines.formatEventTime,
+		]) {
+			expect(() => format(1, "invalid/zone")).toThrow(RangeError);
+			expect(() => format(Infinity)).toThrow(RangeError);
+		}
+		expect(VcoDeadlines.formatEventTime(0, "invalid/zone")).toBe("");
+		expect(VcoDeadlines.formatEventTime(NaN)).toBe("");
+	});
+
 	it("formats date and time in America/Los_Angeles, not UTC", () => {
 		// 2026-11-19T02:00:00.000Z is 6:00 PM PST on Nov 18.
 		const lateWorkshop = Date.parse("2026-11-19T02:00:00.000Z");

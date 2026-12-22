@@ -111,6 +111,44 @@ const FOOD_COST_SIGNAL =
 const NON_FOOD_COST_SIGNAL =
 	/\b(equipment|rental|projector|microphone|speaker|banner|flyer|print|t-?shirt|swag|decal|camera|audio|visual|\bav\b|lighting)\b/i;
 
+// Keep a small FIFO cache per format so time zone overrides can't grow it indefinitely.
+const MAX_TIME_ZONES_PER_FORMAT = 8;
+
+function createFormatterCache(options: Intl.DateTimeFormatOptions) {
+	const formatters = new Map<string, Intl.DateTimeFormat>();
+	return (timeZone: string) => {
+		const cached = formatters.get(timeZone);
+		if (cached) return cached;
+
+		const formatter = new Intl.DateTimeFormat("en-US", {
+			...options,
+			timeZone,
+		});
+		if (formatters.size >= MAX_TIME_ZONES_PER_FORMAT) {
+			const oldest = formatters.keys().next().value;
+			if (oldest !== undefined) formatters.delete(oldest);
+		}
+		formatters.set(timeZone, formatter);
+		return formatter;
+	};
+}
+
+const calendarFormatter = createFormatterCache({
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+});
+const eventDateFormatter = createFormatterCache({
+	month: "short",
+	day: "numeric",
+	year: "numeric",
+});
+const eventTimeFormatter = createFormatterCache({
+	hour: "numeric",
+	minute: "2-digit",
+	hour12: true,
+});
+
 export class VcoDeadlines {
 	static readonly TIME_ZONE = "America/Los_Angeles";
 	static readonly FOOD_CAP_PER_HEAD = 10;
@@ -125,12 +163,7 @@ export class VcoDeadlines {
 		ms: number,
 		timeZone: string = VcoDeadlines.TIME_ZONE,
 	): CalendarDate {
-		const parts = new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit",
-		}).formatToParts(new Date(ms));
+		const parts = calendarFormatter(timeZone).formatToParts(new Date(ms));
 		const year = Number(parts.find((part) => part.type === "year")?.value);
 		const month = Number(parts.find((part) => part.type === "month")?.value);
 		const day = Number(parts.find((part) => part.type === "day")?.value);
@@ -167,12 +200,7 @@ export class VcoDeadlines {
 		ms: number,
 		timeZone: string = VcoDeadlines.TIME_ZONE,
 	): string {
-		return new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			month: "short",
-			day: "numeric",
-			year: "numeric",
-		}).format(new Date(ms));
+		return eventDateFormatter(timeZone).format(new Date(ms));
 	}
 
 	static formatEventTime(
@@ -180,12 +208,7 @@ export class VcoDeadlines {
 		timeZone: string = VcoDeadlines.TIME_ZONE,
 	): string {
 		if (!ms) return "";
-		return new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			hour: "numeric",
-			minute: "2-digit",
-			hour12: true,
-		})
+		return eventTimeFormatter(timeZone)
 			.format(new Date(ms))
 			.replace(/\u202f/g, " ");
 	}
