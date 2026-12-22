@@ -2,14 +2,12 @@ import {
 	addDays,
 	addMonths,
 	eachDayOfInterval,
-	endOfDay,
 	endOfMonth,
 	endOfWeek,
 	getDay,
 	isSameDay,
 	isSameMonth,
 	isToday,
-	isWithinInterval,
 	startOfDay,
 	startOfMonth,
 	startOfWeek,
@@ -29,6 +27,7 @@ import {
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { EventRequest, EventStatus } from "../types";
+import { createEventDayLookup } from "./createEventDayLookup";
 
 type CalendarView = "month" | "day" | "agenda";
 
@@ -94,30 +93,24 @@ export function EventCalendar({
 		setView(isMobile ? "agenda" : "month");
 	}, [isMobile, defaultView]);
 
-	const monthStart = startOfMonth(currentMonth);
-	const monthEnd = endOfMonth(monthStart);
-	const calendarStart = startOfWeek(monthStart);
-	const calendarEnd = endOfWeek(monthEnd);
-	const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+	const getEventsForDay = useMemo(() => createEventDayLookup(events), [events]);
 
-	const getEventsForDay = (day: Date) => {
-		return events.filter((event) => isSameDay(new Date(event.startDate), day));
-	};
+	const days = useMemo(() => {
+		if (view !== "month") return [];
+		return eachDayOfInterval({
+			start: startOfWeek(startOfMonth(currentMonth)),
+			end: endOfWeek(endOfMonth(currentMonth)),
+		});
+	}, [currentMonth, view]);
 
 	const agendaDays = useMemo(() => {
+		if (view !== "agenda") return [];
 		const start = startOfDay(selectedDay);
-		return Array.from({ length: 14 }, (_, i) => addDays(start, i));
-	}, [selectedDay]);
-
-	const agendaEvents = useMemo(() => {
-		const start = startOfDay(selectedDay);
-		const end = endOfDay(addDays(start, 13));
-		return events
-			.filter((event) =>
-				isWithinInterval(new Date(event.startDate), { start, end }),
-			)
-			.sort((a, b) => a.startDate - b.startDate);
-	}, [events, selectedDay]);
+		return Array.from({ length: 14 }, (_, i) => {
+			const day = addDays(start, i);
+			return { day, dayItems: getEventsForDay(day) };
+		});
+	}, [getEventsForDay, selectedDay, view]);
 
 	const goToPreviousMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
 	const goToNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
@@ -128,7 +121,7 @@ export function EventCalendar({
 	};
 
 	const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-	const dayEvents = getEventsForDay(selectedDay);
+	const dayEvents = view === "day" ? getEventsForDay(selectedDay) : [];
 
 	return (
 		<div className="overflow-hidden rounded-md border bg-background">
@@ -201,8 +194,7 @@ export function EventCalendar({
 				<div className="divide-y">
 					{/* Day chips */}
 					<div className="flex gap-2 overflow-x-auto overscroll-x-contain px-3 py-3">
-						{agendaDays.map((day) => {
-							const count = getEventsForDay(day).length;
+						{agendaDays.map(({ day, dayItems }) => {
 							const active = isSameDay(day, selectedDay);
 							return (
 								<button
@@ -219,7 +211,7 @@ export function EventCalendar({
 								>
 									<span className="font-medium">{formatWeekdayShort(day)}</span>
 									<span className="text-sm tabular-nums">{day.getDate()}</span>
-									{count > 0 && (
+									{dayItems.length > 0 && (
 										<span
 											aria-hidden="true"
 											className="mt-0.5 h-1 w-1 rounded-full bg-ieee-blue"
@@ -230,15 +222,14 @@ export function EventCalendar({
 						})}
 					</div>
 
-					{agendaEvents.length === 0 ? (
+					{agendaDays.every(({ dayItems }) => dayItems.length === 0) ? (
 						<div className="px-4 py-10 text-center text-sm text-muted-foreground">
 							No events in the next two weeks from{" "}
 							{formatShortDate(selectedDay)}.
 						</div>
 					) : (
 						<ul>
-							{agendaDays.map((day) => {
-								const dayItems = getEventsForDay(day);
+							{agendaDays.map(({ day, dayItems }) => {
 								if (dayItems.length === 0) return null;
 								return (
 									<li key={day.toISOString()} className="border-t">
