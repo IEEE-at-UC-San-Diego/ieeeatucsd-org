@@ -176,6 +176,31 @@ async function enqueuePublishedEventGoogleCalendarDeletion(
 
 // ── Queries ──────────────────────────────────────────────────────────────────
 
+// The public website renders these fields without attendance or check-in data.
+export const listPublicCalendar = query({
+  args: {},
+  handler: async (ctx) => {
+    const events = await ctx.db
+      .query("events")
+      .withIndex("by_published", (q) => q.eq("published", true))
+      .collect();
+
+    return events.map((event) => {
+      const { publicGoogleEventId, publicGoogleEventUrl } = getPublicCalendarMeta(event._id);
+      return {
+        _id: event._id,
+        eventName: event.eventName,
+        eventDescription: event.eventDescription,
+        location: event.location,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        publicGoogleEventId,
+        publicGoogleEventUrl,
+      };
+    });
+  },
+});
+
 export const listPublished = query({
   args: {},
   handler: async (ctx) => {
