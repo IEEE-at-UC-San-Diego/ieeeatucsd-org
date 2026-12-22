@@ -163,6 +163,93 @@ describe("repeating events", () => {
   });
 });
 
+describe("windows far from DTSTART", () => {
+  it("matches full replay across DST with a partial first week, exceptions and moves", () => {
+    const ics = calendar(
+      vevent(
+        "UID:shift",
+        "DTSTART;TZID=America/Los_Angeles:20250108T100000",
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO,WE",
+        "EXDATE;TZID=America/Los_Angeles:20261028T100000",
+      ),
+      vevent(
+        "UID:shift",
+        "RECURRENCE-ID;TZID=America/Los_Angeles:20261026T100000",
+        "DTSTART;TZID=America/Los_Angeles:20261120T100000",
+      ),
+      vevent(
+        "UID:shift",
+        "RECURRENCE-ID;TZID=America/Los_Angeles:20250108T100000",
+        "DTSTART;TZID=America/Los_Angeles:20261030T100000",
+      ),
+    );
+    const to = "2026-11-09T18:00:00Z";
+    const replay = expand(ics, "2025-01-01T00:00:00Z", to);
+    const result = expand(ics, WIDE_FROM, to);
+    expect(result).toEqual(
+      replay.filter((o) => Date.parse(o.end) > Date.parse(WIDE_FROM)),
+    );
+    expect(result.map((o) => o.start)).toEqual([
+      "2026-10-30T17:00:00.000Z",
+      "2026-11-01T18:00:00.000Z",
+    ]);
+  });
+
+  it("keeps a long Sunday slot overlapping the window after inclusive UNTIL", () => {
+    const ics = calendar(
+      vevent(
+        "DTSTART;TZID=America/Los_Angeles:20250108T233000",
+        "DTEND;TZID=America/Los_Angeles:20250117T233000",
+        "RRULE:FREQ=WEEKLY;BYDAY=WE,SU;UNTIL=20261102T073000Z",
+      ),
+    );
+    expect(starts(ics, "2026-11-11T07:29:00Z", WIDE_TO)).toEqual([
+      "2026-11-02T07:30:00.000Z",
+    ]);
+    expect(starts(ics, "2026-11-11T07:30:00Z", WIDE_TO)).toEqual([]);
+  });
+
+  it("retains overlapping daily intervals through spring DST and stops at COUNT", () => {
+    const ics = calendar(
+      vevent(
+        "DTSTART;TZID=America/Los_Angeles:20250106T100000",
+        "DTEND;TZID=America/Los_Angeles:20250111T100000",
+        "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=214",
+      ),
+    );
+    expect(starts(ics, "2026-03-09T17:30:00Z", "2026-03-16T00:00:00Z")).toEqual(
+      [
+        "2026-03-04T18:00:00.000Z",
+        "2026-03-06T18:00:00.000Z",
+        "2026-03-08T17:00:00.000Z",
+      ],
+    );
+  });
+
+  it("counts excluded slots and only the eligible days in the first week", () => {
+    const ics = calendar(
+      vevent(
+        "DTSTART:20250108T100000Z",
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=4",
+        "EXDATE:20250110T100000Z",
+      ),
+    );
+    expect(starts(ics, "2025-01-21T00:00:00Z", "2025-02-10T00:00:00Z")).toEqual(
+      ["2025-01-22T10:00:00.000Z"],
+    );
+  });
+
+  it.each([
+    ["DAILY", "2035-12-19", "2035-12-21"],
+    ["WEEKLY", "2053-09-29", "2053-10-07"],
+  ])("keeps the original %s loop cap", (freq, last, to) => {
+    const ics = calendar(
+      vevent("DTSTART:20250106T100000Z", `RRULE:FREQ=${freq}`),
+    );
+    expect(starts(ics, last, to)).toEqual([`${last}T10:00:00.000Z`]);
+  });
+});
+
 describe("exceptions and overrides", () => {
   const master = vevent(
     "UID:series",

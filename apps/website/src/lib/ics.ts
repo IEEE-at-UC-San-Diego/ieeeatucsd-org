@@ -32,6 +32,7 @@ interface RawEvent {
 }
 
 const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const DAY_MS = 86400000;
 
 function unfold(text: string): string[] {
   return text
@@ -126,7 +127,7 @@ export function parseIcs(text: string, defaultTz: string = OAH_TZ): RawEvent[] {
         const s = cur.dtstart;
         const e = cur.dtend ?? {
           ...s,
-          ms: s.ms + (s.allDay ? 86400000 : 3600000),
+          ms: s.ms + (s.allDay ? DAY_MS : 3600000),
         };
         events.push({
           uid: cur.uid ?? `${s.ms}`,
@@ -194,7 +195,7 @@ export function parseIcs(text: string, defaultTz: string = OAH_TZ): RawEvent[] {
   return events;
 }
 
-/** Monday-based index of a weekday code. */
+/** Sunday-based index of a weekday code. */
 const dowIndex = (code: string) => DAY_CODES.indexOf(code.slice(-2));
 
 function expandSeries(
@@ -213,14 +214,27 @@ function expandSeries(
       { name: "UNTIL", params: { TZID: ev.tz }, value: rule.UNTIL },
       ev.tz,
     );
-    if (s) until = s.allDay ? s.ms + 86400000 - 1 : s.ms;
+    if (s) until = s.allDay ? s.ms + DAY_MS - 1 : s.ms;
   }
   const { y, m, d, h, mi } = ev.localStart;
   const out: number[] = [];
 
+  function firstPeriod(anchorDay: number, days: number) {
+    if (!Number.isSafeInteger(interval)) return 0;
+
+    // Compare wall times as UTC, allowing a full day for any zone offset
+    // (including DST). Keep the whole period that could first overlap the
+    // window so late-week slots and events already in progress are included.
+    const anchor = Date.UTC(y, m - 1, anchorDay, h, mi);
+    const earliest = rangeStart - (ev.end - ev.start) - DAY_MS;
+    return Math.max(
+      0,
+      Math.floor((earliest - anchor) / (days * interval * DAY_MS)),
+    );
+  }
+
   if (freq === "DAILY") {
-    let n = 0;
-    for (let i = 0; i < 4000 && n < count; i++) {
+    for (let i = firstPeriod(d, 1); i < 4000 && i < count; i++) {
       const dayUtc = Date.UTC(y, m - 1, d + i * interval);
       const dt = new Date(dayUtc);
       const t = zonedToUtc(
@@ -232,7 +246,6 @@ function expandSeries(
         ev.tz,
       );
       if (t > until || t > rangeEnd) break;
-      n++;
       out.push(t);
     }
     return out;
@@ -247,19 +260,22 @@ function expandSeries(
       : [startDow];
     // Week anchor = Monday of DTSTART's week
     const mondayOffset = (startDow + 6) % 7;
+    const slots = days
+      .map((dw) => (dw + 6) % 7) // Monday-based offset
+      .sort((a, b) => a - b);
+    // Unlike daily indices, weeks don't directly count occurrences. Replay
+    // COUNT rules so BYDAY and the partial first week consume the right slots.
+    const firstWeek = rule.COUNT ? 0 : firstPeriod(d - mondayOffset, 7);
     let n = 0;
-    for (let w = 0; w < 1500 && n < count; w++) {
+    for (let w = firstWeek; w < 1500 && n < count; w++) {
       const weekMonday = Date.UTC(
         y,
         m - 1,
         d - mondayOffset + w * 7 * interval,
       );
-      const slots = days
-        .map((dw) => (dw + 6) % 7) // Monday-based offset
-        .sort((a, b) => a - b);
       let pastEnd = false;
       for (const off of slots) {
-        const dt = new Date(weekMonday + off * 86400000);
+        const dt = new Date(weekMonday + off * DAY_MS);
         const t = zonedToUtc(
           dt.getUTCFullYear(),
           dt.getUTCMonth() + 1,
