@@ -740,22 +740,21 @@ export const getExecutiveAnalytics = query({
       ctx.db.query("users").collect(),
     ]);
 
-    const recordedTimestamps: number[] = [
-      ...events.map((event) => event.startDate),
-      ...attendees.map((attendee) => attendee.timeCheckedIn),
-      ...users.map((user) => user.joinDate),
-    ].filter((timestamp) => Number.isFinite(timestamp));
-
-    if (recordedTimestamps.length === 0) {
-      recordedTimestamps.push(Date.now());
+    // Track bounds without copying every timestamp or spreading them as arguments.
+    let earliest = Infinity;
+    let latest = -Infinity;
+    function includeTimestamp(timestamp: number) {
+      if (!Number.isFinite(timestamp)) return;
+      earliest = Math.min(earliest, timestamp);
+      latest = Math.max(latest, timestamp);
     }
+    for (const event of events) includeTimestamp(event.startDate);
+    for (const attendee of attendees) includeTimestamp(attendee.timeCheckedIn);
+    for (const user of users) includeTimestamp(user.joinDate);
+    if (earliest === Infinity) includeTimestamp(Date.now());
 
-    const earliestFiscalYear = getFiscalYearStartYear(
-      Math.min(...recordedTimestamps),
-    );
-    const latestFiscalYear = getFiscalYearStartYear(
-      Math.max(...recordedTimestamps),
-    );
+    const earliestFiscalYear = getFiscalYearStartYear(earliest);
+    const latestFiscalYear = getFiscalYearStartYear(latest);
 
     const fiscalYears: number[] = [];
     for (let year = latestFiscalYear; year >= earliestFiscalYear; year -= 1) {
@@ -783,15 +782,41 @@ export const getExecutiveAnalytics = query({
         event.startDate < previousRange.end,
     );
 
-    const eventsInRangeIds = new Set(eventsInRange.map((event) => event._id));
-    const previousEventsIds = new Set(previousEvents.map((event) => event._id));
+    const months = FISCAL_MONTH_LABELS.map((month) => ({
+      month,
+      eventsHosted: 0,
+      attendees: 0,
+      userIds: new Set<string>(),
+    }));
+    // A check-in belongs to the event's UTC start month, even across midnight.
+    type Event = (typeof eventsInRange)[number];
+    const eventStats = new Map<
+      Event["_id"],
+      { event: Event; month: (typeof months)[number]; attendees: number }
+    >();
+    for (const event of eventsInRange) {
+      const calendarMonth = new Date(event.startDate).getUTCMonth();
+      const month = months[(calendarMonth - FISCAL_YEAR_START_MONTH + 12) % 12];
+      month.eventsHosted++;
+      eventStats.set(event._id, { event, month, attendees: 0 });
+    }
 
-    const attendeesInRange = attendees.filter((attendee) =>
-      eventsInRangeIds.has(attendee.eventId),
-    );
-    const previousAttendees = attendees.filter((attendee) =>
-      previousEventsIds.has(attendee.eventId),
-    );
+    const previousEventIds = new Set(previousEvents.map((event) => event._id));
+    const attendeeIds = new Set<string>();
+    let totalAttendees = 0;
+    let previousTotalAttendees = 0;
+    for (const { eventId, userId } of attendees) {
+      const stats = eventStats.get(eventId);
+      if (stats) {
+        stats.attendees++;
+        stats.month.attendees++;
+        stats.month.userIds.add(userId);
+        totalAttendees++;
+        attendeeIds.add(userId);
+      } else if (previousEventIds.has(eventId)) {
+        previousTotalAttendees++;
+      }
+    }
 
     const activeUsers = users.filter(
       (user) => user.signedUp && user.status === "active",
@@ -805,33 +830,13 @@ export const getExecutiveAnalytics = query({
         user.joinDate >= previousRange.start && user.joinDate < previousRange.end,
     );
 
-    const totalAttendees = attendeesInRange.length;
-    const uniqueAttendees = new Set(attendeesInRange.map((a) => a.userId)).size;
-
-    const monthlyTrend = FISCAL_MONTH_LABELS.map((label, index) => {
-      const month = (FISCAL_YEAR_START_MONTH + index) % 12;
-      const year = month >= FISCAL_YEAR_START_MONTH
-        ? selectedFiscalYear
-        : selectedFiscalYear + 1;
-      const monthStart = Date.UTC(year, month, 1);
-      const monthEnd = Date.UTC(year, month + 1, 1);
-
-      const monthEvents = eventsInRange.filter(
-        (event) =>
-          event.startDate >= monthStart && event.startDate < monthEnd,
-      );
-      const monthEventIds = new Set(monthEvents.map((event) => event._id));
-      const monthAttendees = attendeesInRange.filter((attendee) =>
-        monthEventIds.has(attendee.eventId),
-      );
-
-      return {
-        month: label,
-        eventsHosted: monthEvents.length,
-        attendees: monthAttendees.length,
-        uniqueAttendees: new Set(monthAttendees.map((a) => a.userId)).size,
-      };
-    });
+    const uniqueAttendees = attendeeIds.size;
+    const monthlyTrend = months.map(({ month, eventsHosted, attendees, userIds }) => ({
+      month,
+      eventsHosted,
+      attendees,
+      uniqueAttendees: userIds.size,
+    }));
 
     const eventTypeBreakdown = [
       { key: "technical", label: "Technical" },
@@ -846,19 +851,13 @@ export const getExecutiveAnalytics = query({
       value: eventsInRange.filter((event) => event.eventType === key).length,
     }));
 
-    const topEvents = eventsInRange
-      .map((event) => {
-        const attendeeCount = attendeesInRange.filter(
-          (attendee) => attendee.eventId === event._id,
-        ).length;
-        return {
-          eventId: event._id,
-          name: event.eventName,
-          eventType: event.eventType,
-          date: event.startDate,
-          attendees: attendeeCount,
-        };
-      })
+    const topEvents = Array.from(eventStats.values(), ({ event, attendees }) => ({
+      eventId: event._id,
+      name: event.eventName,
+      eventType: event.eventType,
+      date: event.startDate,
+      attendees,
+    }))
       .sort((a, b) => b.attendees - a.attendees)
       .slice(0, 5);
 
@@ -884,7 +883,7 @@ export const getExecutiveAnalytics = query({
       },
       comparisons: {
         eventsHosted: toPercentChange(eventsInRange.length, previousEvents.length),
-        totalAttendees: toPercentChange(totalAttendees, previousAttendees.length),
+        totalAttendees: toPercentChange(totalAttendees, previousTotalAttendees),
         newUsers: toPercentChange(
           newUsersInRange.length,
           newUsersPreviousRange.length,
