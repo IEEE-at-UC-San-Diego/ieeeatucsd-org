@@ -652,51 +652,74 @@ export const getOverviewData = query({
       .withIndex("by_submittedBy", (q) => q.eq("submittedBy", userId))
       .collect();
 
-    // Build recent activity
-    const activities: { type: string; title: string; description: string; date: number; points?: number }[] = [];
+    // Stable sort keeps events first on ties and preserves each query's order.
+    const recent = [
+      ...attendees.map((attendee) => ({
+        date: attendee.timeCheckedIn,
+        attendee,
+      })),
+      ...reimbursements.map((reimbursement) => ({
+        date: reimbursement._creationTime,
+        reimbursement,
+      })),
+    ]
+      .sort((a, b) => b.date - a.date)
+      .slice(0, 10);
 
-    for (const a of attendees) {
-      const event = await ctx.db.get(a.eventId);
-      activities.push({
-        type: "event",
-        title: "Attended Event",
-        description: event?.eventName || "Event",
-        date: a.timeCheckedIn,
-        points: a.pointsEarned,
-      });
-    }
+    const recentActivity = await Promise.all(
+      recent.map(async (activity) => {
+        if ("attendee" in activity) {
+          const { attendee, date } = activity;
+          const event = await ctx.db.get(attendee.eventId);
+          return {
+            type: "event",
+            title: "Attended Event",
+            description: event?.eventName || "Event",
+            date,
+            points: attendee.pointsEarned,
+          };
+        }
 
-    for (const r of reimbursements) {
-      activities.push({
-        type: "reimbursement",
-        title: `Reimbursement ${r.status === "approved" ? "Approved" : r.status === "paid" ? "Paid" : "Submitted"}`,
-        description: r.title,
-        date: r._creationTime,
-      });
-    }
+        const { reimbursement, date } = activity;
+        const { status, title } = reimbursement;
+        return {
+          type: "reimbursement",
+          title: `Reimbursement ${status === "approved" ? "Approved" : status === "paid" ? "Paid" : "Submitted"}`,
+          description: title,
+          date,
+        };
+      }),
+    );
 
-    activities.sort((a, b) => b.date - a.date);
-
-    // Get rank
     const allUsers = await ctx.db.query("users").collect();
-    const activeUsers = allUsers
-      .filter((u) => u.signedUp && u.status === "active")
-      .sort((a, b) => (b.points || 0) - (a.points || 0));
-    const rank = activeUsers.findIndex((u) => u._id === user._id) + 1;
+    const userPoints = user.points || 0;
+    let totalMembers = 0;
+    let ahead = 0;
+    let found = false;
+    for (const member of allUsers) {
+      if (!member.signedUp || member.status !== "active") continue;
+      totalMembers++;
+      if (member._id === user._id) found = true;
+
+      // Equal scores only outrank the user if they came first in query order.
+      const points = member.points || 0;
+      if (points > userPoints || (!found && points === userPoints)) ahead++;
+    }
+    const rank = found ? ahead + 1 : 0;
 
     return {
       user: {
         name: user.name,
-        points: user.points || 0,
+        points: userPoints,
         eventsAttended: user.eventsAttended || 0,
         role: user.role,
         joinDate: user.joinDate,
         signedUp: user.signedUp,
       },
       rank,
-      totalMembers: activeUsers.length,
+      totalMembers,
       pointsHistory,
-      recentActivity: activities.slice(0, 10),
+      recentActivity,
       reimbursementStats: {
         submitted: reimbursements.length,
         approved: reimbursements.filter((r) => r.status === "approved" || r.status === "paid").length,
