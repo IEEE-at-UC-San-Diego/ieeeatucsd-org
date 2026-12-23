@@ -8,6 +8,7 @@ import { Image } from "astro:assets";
 import qp from "../../images/qp.webp";
 import Mentorship from "../../components/qp/Mentorship.astro";
 import Join from "../../components/qp/Join.astro";
+import Sponsors from "../../components/qp/Sponsors.astro";
 import Carousel from "../../components/qp/Carousel.astro";
 import Timeline from "../../components/qp/Timeline.astro";
 import qpTimeline from "../../data/qpTimeline.json";
@@ -48,6 +49,7 @@ const seoProps = {
   <Timeline timeline={qpTimeline} />
   <PastProjects />
   <Mentorship />
+  <Sponsors />
   <Join />
   <Carousel />
 </Layout>
