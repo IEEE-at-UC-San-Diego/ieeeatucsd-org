@@ -157,28 +157,36 @@ export function groupSimilarMajors(
 	const normalized = majors
 		.map((m) => normalizeMajorName(m))
 		.filter((m) => m !== "");
+
+	const remaining = new Set(normalized);
+	const groupByVariant = new Map<string, string[]>();
+	const variantGroups: string[][] = [];
+	for (const major of normalized) {
+		// Keep every vote in input order, including duplicates and fuzzy matches.
+		const existing = groupByVariant.get(major);
+		if (existing) {
+			existing.push(major);
+			continue;
+		}
+
+		// Only the first spelling in each group chooses its matches.
+		const variants = [major];
+		variantGroups.push(variants);
+		remaining.delete(major);
+		groupByVariant.set(major, variants);
+
+		for (const other of remaining) {
+			if (calculateSimilarity(major, other) >= similarityThreshold) {
+				remaining.delete(other);
+				groupByVariant.set(other, variants);
+			}
+		}
+	}
+
 	const groups = new Map<string, string[]>();
-	const processed = new Set<string>();
-
-	normalized.forEach((major) => {
-		if (processed.has(major)) return;
-
-		// Find all similar majors
-		const similarMajors = normalized.filter((other) => {
-			if (processed.has(other)) return false;
-			if (major === other) return true;
-
-			const similarity = calculateSimilarity(major, other);
-			return similarity >= similarityThreshold;
-		});
-
-		// Mark all similar majors as processed
-		similarMajors.forEach((m) => processed.add(m));
-
-		// Find canonical version (most common)
-		const canonical = findCanonicalMajor(similarMajors);
-		groups.set(canonical, similarMajors);
-	});
+	for (const variants of variantGroups) {
+		groups.set(findCanonicalMajor(variants), variants);
+	}
 
 	return groups;
 }
@@ -220,6 +228,27 @@ export function getUniqueNormalizedMajors(
 
 	// Return canonical versions, sorted alphabetically
 	return Array.from(groups.keys()).sort();
+}
+
+/** Build the résumé lookup and its sorted major filter options together. */
+export function getMajorFilterData(
+	majors: string[],
+	similarityThreshold: number = 0.8,
+) {
+	const majorNormalizationMap = getMajorNormalizationMap(
+		majors,
+		similarityThreshold,
+	);
+	// getUniqueNormalizedMajors normalizes twice. Some Unicode initials
+	// change on the second pass (e.g. ß → SS → Ss), requiring fresh groups.
+	const needsSecondPass = Array.from(majorNormalizationMap.keys()).some(
+		(variant) => normalizeMajorName(variant) !== variant,
+	);
+	const uniqueMajors = needsSecondPass
+		? getUniqueNormalizedMajors(majors, similarityThreshold)
+		: Array.from(new Set(majorNormalizationMap.values())).sort();
+
+	return { majorNormalizationMap, uniqueMajors };
 }
 
 /**
