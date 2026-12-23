@@ -218,6 +218,36 @@ export const listMine = query({
   },
 });
 
+export const listForOfficerCalendar = query({
+  args: { logtoId: v.string(), authToken: v.string() },
+  handler: async (ctx, args) => {
+    await requireOfficerAccess(ctx, args.logtoId, args.authToken);
+    const events = await ctx.db
+      .query("events")
+      .withIndex("by_published", (q) => q.eq("published", true))
+      .collect();
+
+    return {
+      // The subscription link is independent of whether any events are published.
+      privateGoogleCalendarId: process.env.PRIVATE_GOOGLE_CALENDAR_ID || null,
+      events: events.map((event) => ({
+        _id: event._id,
+        _creationTime: event._creationTime,
+        eventName: event.eventName,
+        eventDescription: event.eventDescription,
+        eventType: event.eventType,
+        department: event.department,
+        location: event.location,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        status: event.status,
+        ...getPublicCalendarMeta(event._id),
+        ...getPrivateCalendarMeta("published", event._id),
+      })),
+    };
+  },
+});
+
 export const listAll = query({
   args: { logtoId: v.string(), authToken: v.string() },
   handler: async (ctx, args) => {

@@ -31,7 +31,8 @@ import { prefetchAuthedQuery } from "@/lib/prefetch/prefetch";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_dashboard/officer-calendar")({
-	loader: (ctx) => prefetchAuthedQuery(api.events.listAll, undefined, ctx),
+	loader: (ctx) =>
+		prefetchAuthedQuery(api.events.listForOfficerCalendar, undefined, ctx),
 	component: OfficerCalendarPage,
 });
 
@@ -73,7 +74,7 @@ function OfficerCalendarPage() {
 	const { logtoId, hasOfficerAccess } = usePermissions();
 
 	const eventsData = useAuthedQuery(
-		api.events.listAll,
+		api.events.listForOfficerCalendar,
 		logtoId ? { logtoId } : "skip",
 	);
 
@@ -113,64 +114,30 @@ function OfficerCalendarPage() {
 	const calendarEvents = useMemo(() => {
 		const events: EventRequest[] = [];
 
-		if (eventsData) {
-			for (const event of eventsData) {
-				const eventWithCalendar = event as typeof event & {
-					publicGoogleEventId?: string | null;
-					publicGoogleEventUrl?: string | null;
-					publicGoogleCalendarId?: string | null;
-					publicGoogleCalendarSubscribeUrl?: string | null;
-					publicGoogleCalendarIcsUrl?: string | null;
-					privateGoogleEventId?: string | null;
-					privateGoogleEventUrl?: string | null;
-					privateGoogleCalendarId?: string | null;
-					privateGoogleCalendarSubscribeUrl?: string | null;
-					privateGoogleCalendarIcsUrl?: string | null;
-				};
-				if (event.published) {
-					events.push({
-						_id: event._id,
-						_creationTime: event._creationTime,
-						eventName: event.eventName || "Untitled",
-						eventDescription: event.eventDescription || "",
-						eventType: event.eventType as any,
-						department: event.department as any,
-						location: event.location || "TBD",
-						startDate: event.startDate,
-						endDate: event.endDate,
-						eventCode: event.eventCode || "",
-						pointsToReward: event.pointsToReward ?? 0,
-						hasFood: event.hasFood || false,
-						needsFlyers: event.flyersNeeded || false,
-						needsGraphics: event.needsGraphics || false,
-						needsASFunding: event.needsAsFunding || false,
-						estimatedAttendance: event.expectedAttendance || 0,
-						status: eventRequestLabel(event.status, true),
-						files: event.files || [],
-						invoices: [],
-						createdBy: event.requestedUser || "",
-						publicGoogleEventId: eventWithCalendar.publicGoogleEventId ?? null,
-						publicGoogleEventUrl:
-							eventWithCalendar.publicGoogleEventUrl ?? null,
-						publicGoogleCalendarId:
-							eventWithCalendar.publicGoogleCalendarId ?? null,
-						publicGoogleCalendarSubscribeUrl:
-							eventWithCalendar.publicGoogleCalendarSubscribeUrl ?? null,
-						publicGoogleCalendarIcsUrl:
-							eventWithCalendar.publicGoogleCalendarIcsUrl ?? null,
-						privateGoogleEventId:
-							eventWithCalendar.privateGoogleEventId ?? null,
-						privateGoogleEventUrl:
-							eventWithCalendar.privateGoogleEventUrl ?? null,
-						privateGoogleCalendarId:
-							eventWithCalendar.privateGoogleCalendarId ?? null,
-						privateGoogleCalendarSubscribeUrl:
-							eventWithCalendar.privateGoogleCalendarSubscribeUrl ?? null,
-						privateGoogleCalendarIcsUrl:
-							eventWithCalendar.privateGoogleCalendarIcsUrl ?? null,
-					});
-				}
-			}
+		// EventCalendar expects a full EventRequest, including unused management fields.
+		const defaults = {
+			eventCode: "",
+			pointsToReward: 0,
+			hasFood: false,
+			needsFlyers: false,
+			needsGraphics: false,
+			needsASFunding: false,
+			estimatedAttendance: 0,
+			files: [],
+			invoices: [],
+		};
+
+		for (const event of eventsData?.events ?? []) {
+			events.push({
+				...defaults,
+				...event,
+				eventName: event.eventName || "Untitled",
+				eventDescription: event.eventDescription || "",
+				eventType: event.eventType ?? "other",
+				location: event.location || "TBD",
+				status: eventRequestLabel(event.status, true),
+				createdBy: "",
+			});
 		}
 
 		if (internalEvents) {
@@ -185,16 +152,8 @@ function OfficerCalendarPage() {
 					location: event.location,
 					startDate: event.startDate,
 					endDate: event.endDate,
-					eventCode: "",
-					pointsToReward: 0,
-					hasFood: false,
-					needsFlyers: false,
-					needsGraphics: false,
-					needsASFunding: false,
-					estimatedAttendance: 0,
+					...defaults,
 					status: internalEventTypeToStatus[event.eventType] || "approved",
-					files: [],
-					invoices: [],
 					createdBy: event.createdBy,
 					privateGoogleEventId: (event as any).privateGoogleEventId ?? null,
 					privateGoogleEventUrl: (event as any).privateGoogleEventUrl ?? null,
@@ -271,27 +230,10 @@ function OfficerCalendarPage() {
 		setSelectedDate(null);
 	};
 
-	const officerCalendarId = useMemo(() => {
-		const publishedCalendarId =
-			(
-				eventsData?.find((event) => "privateGoogleCalendarId" in event) as
-					| ({ privateGoogleCalendarId?: string | null } & Record<
-							string,
-							unknown
-					  >)
-					| undefined
-			)?.privateGoogleCalendarId ?? null;
-		const internalCalendarId =
-			(
-				internalEvents?.find((event) => "privateGoogleCalendarId" in event) as
-					| ({ privateGoogleCalendarId?: string | null } & Record<
-							string,
-							unknown
-					  >)
-					| undefined
-			)?.privateGoogleCalendarId ?? null;
-		return publishedCalendarId ?? internalCalendarId ?? null;
-	}, [eventsData, internalEvents]);
+	const officerCalendarId =
+		eventsData?.privateGoogleCalendarId ??
+		internalEvents?.[0]?.privateGoogleCalendarId ??
+		null;
 
 	const isLoading = eventsData === undefined || internalEvents === undefined;
 
