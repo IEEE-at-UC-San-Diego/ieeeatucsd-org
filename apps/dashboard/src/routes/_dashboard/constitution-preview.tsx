@@ -1,6 +1,5 @@
 import { api } from "@convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
 import { Loader2 } from "lucide-react";
 import ConstitutionPreview from "@/components/constitution-builder/ConstitutionPreview";
 import { exportConstitutionToPdf } from "@/components/constitution-builder/utils/pdfExport";
@@ -24,15 +23,6 @@ function ConstitutionPreviewPage() {
 		logtoId ? { logtoId } : "skip",
 	);
 
-	const sectionsFromQuery = useQuery(
-		api.constitutions.getSections,
-		constitution ? { constitutionId: constitution._id } : "skip",
-	);
-
-	const constitutionPending = constitution === undefined;
-	const sectionsPending =
-		constitution != null && sectionsFromQuery === undefined;
-
 	if (isLoading) {
 		return (
 			<output
@@ -53,7 +43,7 @@ function ConstitutionPreviewPage() {
 		);
 	}
 
-	if (constitutionPending || sectionsPending) {
+	if (constitution === undefined) {
 		return (
 			<output aria-live="polite" className="block w-full p-6">
 				<span className="sr-only">Loading constitution…</span>
@@ -77,7 +67,7 @@ function ConstitutionPreviewPage() {
 		);
 	}
 
-	const sections = sectionsFromQuery ?? [];
+	const sections = constitution.sections || [];
 
 	const handlePrint = () => {
 		exportConstitutionToPdf(constitution, sections);
