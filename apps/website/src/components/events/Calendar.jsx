@@ -42,15 +42,23 @@ const Calendar = ({ events = [], publicCalendarId = "" }) => {
   ];
   const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const monthEvents = useMemo(() => {
+  const eventsByDay = useMemo(() => {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
-    return events
-      .filter((event) => {
-        const start = new Date(Number(event.startDate));
-        return start.getFullYear() === year && start.getMonth() === month;
-      })
-      .sort((a, b) => Number(a.startDate) - Number(b.startDate));
+    const byDay = new Map();
+    for (const event of events) {
+      // Match the grid's local dates, including evenings that fall on the next UTC day.
+      const start = new Date(Number(event.startDate));
+      if (start.getFullYear() !== year || start.getMonth() !== month) continue;
+
+      const day = start.getDate();
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(event);
+    }
+    for (const dayEvents of byDay.values()) {
+      dayEvents.sort((a, b) => Number(a.startDate) - Number(b.startDate));
+    }
+    return byDay;
   }, [currentDate, events]);
 
   const getDaysInMonth = (date) => {
@@ -72,18 +80,6 @@ const Calendar = ({ events = [], publicCalendarId = "" }) => {
     }
 
     return days;
-  };
-
-  // Local calendar day, matching how the grid cells are built. toISOString()
-  // would use UTC and push evening events onto the next day.
-  const formatDate = (date) =>
-    `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-  const getEventsForDay = (day) => {
-    if (!day) return [];
-    const dayKey = formatDate(day);
-    return monthEvents.filter(
-      (event) => formatDate(new Date(Number(event.startDate))) === dayKey,
-    );
   };
 
   const changeMonth = (increment) => {
@@ -183,7 +179,9 @@ const Calendar = ({ events = [], publicCalendarId = "" }) => {
 
           {getDaysInMonth(currentDate).map((day, index) => {
             const inMonth = isSameMonth(day);
-            const dayEvents = inMonth ? getEventsForDay(day) : [];
+            const dayEvents = inMonth
+              ? (eventsByDay.get(day.getDate()) ?? [])
+              : [];
             return (
               <div
                 key={index}
