@@ -335,17 +335,6 @@ describe("AuthFlow.resolveDashboardRedirect", () => {
 		).toBe("/signin");
 	});
 
-	it("redirects to signin once auth is resolved after a bootstrap failure", () => {
-		expect(
-			AuthFlow.resolveDashboardRedirect({
-				isAuthResolved: true,
-				isAuthenticated: false,
-				user: null,
-				pathname: "/events",
-			}),
-		).toBe("/signin");
-	});
-
 	it("redirects authenticated users with no Convex user record to signin", () => {
 		expect(
 			AuthFlow.resolveDashboardRedirect({

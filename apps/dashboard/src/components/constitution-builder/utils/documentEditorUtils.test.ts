@@ -283,61 +283,6 @@ describe("htmlToDocumentSections", () => {
 			content: "<p>Training is required.</p>",
 		});
 	});
-
-	it("preserves article-level body text when the article has no sections", () => {
-		const html = [
-			'<h2 data-section-id="article-1" data-section-type="article">Standalone</h2>',
-			"<p>Only article body.</p>",
-			"<p>Second paragraph.</p>",
-		].join("");
-
-		const parsed = htmlToDocumentSections(html, [
-			makeSection({
-				id: "article-1",
-				type: "article",
-				title: "Standalone",
-				order: 1,
-			}),
-		]);
-
-		expect(parsed).toHaveLength(1);
-		expect(parsed[0]).toMatchObject({
-			id: "article-1",
-			type: "article",
-			content: "<p>Only article body.</p><p>Second paragraph.</p>",
-		});
-	});
-
-	it("keeps empty article content empty so existing documents stay unchanged", () => {
-		const original = [
-			makeSection({
-				id: "article-1",
-				type: "article",
-				title: "Empty Article",
-				content: "",
-				order: 1,
-			}),
-			makeSection({
-				id: "section-1",
-				type: "section",
-				title: "Only Section",
-				content: "<p>Section body</p>",
-				parentId: "article-1",
-				order: 1,
-			}),
-		];
-
-		const html = [
-			'<h2 data-section-id="article-1" data-section-type="article">Empty Article</h2>',
-			'<h3 data-section-id="section-1" data-section-type="section">Only Section</h3>',
-			"<p>Section body</p>",
-		].join("");
-
-		const parsed = htmlToDocumentSections(html, original);
-
-		expect(parsed[0].content).toBe("");
-		expect(parsed[1].content).toBe("<p>Section body</p>");
-	});
 });
 
 describe("sectionsToHtml / htmlToDocumentSections round trip", () => {

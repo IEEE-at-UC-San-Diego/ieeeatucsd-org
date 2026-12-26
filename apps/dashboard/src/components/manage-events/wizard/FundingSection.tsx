@@ -38,10 +38,6 @@ interface FundingSectionProps {
 	aiEnabled?: boolean;
 }
 
-export function shouldParseInvoiceWithAI(aiEnabled: boolean) {
-	return aiEnabled;
-}
-
 export function FundingSection({
 	data,
 	onChange,
@@ -58,7 +54,7 @@ export function FundingSection({
 	const formId = useId();
 	const { phase, selectFile } = useInvoiceUpload({
 		generateUploadUrl,
-		parseWithAI: shouldParseInvoiceWithAI(aiEnabled),
+		parseWithAI: aiEnabled,
 		onFinished: ({ storageId, parsed }) => {
 			const newInvoice = invoiceFromUpload(
 				crypto.randomUUID(),

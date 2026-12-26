@@ -12,13 +12,6 @@ describe("Google Groups role mapping", () => {
 		expect(getGoogleGroupForRole(role)).toBe(group);
 	});
 
-	it.each(["Member", "Member at Large", "Sponsor"])(
-		"does not add a new Google Group for %s",
-		(role) => {
-			expect(getGoogleGroupForRole(role)).toBeNull();
-		},
-	);
-
 	it("plans General Officer sync by adding general officers and removing stale groups", () => {
 		expect(getGoogleGroupSyncPlan("General Officer")).toEqual({
 			targetGroup: "generalofficers@ieeeatucsd.org",

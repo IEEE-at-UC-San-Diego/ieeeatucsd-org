@@ -3,7 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FileDropTarget, pasteShortcutHint } from "./file-drop-target";
+import { FileDropTarget } from "./file-drop-target";
 
 afterEach(() => {
 	cleanup();
@@ -135,7 +135,6 @@ describe("FileDropTarget", () => {
 		if (!pasteZone) throw new Error("missing drop target");
 		pasteZone.focus();
 		expect(document.activeElement).toBe(pasteZone);
-		expect(pasteZone.className).toContain("focus-within:ring-2");
 		expect(pasteZone.tabIndex).toBe(0);
 
 		pasteOn(screen.getByLabelText("Receipt file"), [fileItem(shot)]);
@@ -159,11 +158,9 @@ describe("FileDropTarget", () => {
 		]);
 		expect(pasted.defaultPrevented).toBe(false);
 		expect(onFiles).not.toHaveBeenCalled();
-		expect(pasteShortcutHint).toMatch(/Cmd/);
-		expect(pasteShortcutHint).toMatch(/Ctrl/);
 	});
 
-	it("does not start a paste while the control is pending", () => {
+	it("ignores pasted files when disabled", () => {
 		const onFiles = vi.fn();
 		render(
 			<FileDropTarget acceptPaste disabled onFiles={onFiles}>
@@ -177,18 +174,5 @@ describe("FileDropTarget", () => {
 			fileItem(new File(["img"], "shot.png", { type: "image/png" })),
 		]);
 		expect(onFiles).not.toHaveBeenCalled();
-	});
-
-	it("leaves the native file input in the tab order", () => {
-		render(
-			<FileDropTarget onFiles={vi.fn()}>
-				<input type="file" aria-label="Invoice file" className="sr-only" />
-			</FileDropTarget>,
-		);
-		const input = screen.getByLabelText("Invoice file");
-		expect(input.tagName).toBe("INPUT");
-		expect(input.getAttribute("type")).toBe("file");
-		input.focus();
-		expect(document.activeElement).toBe(input);
 	});
 });

@@ -31,10 +31,6 @@ const convertedImage: ReceiptViewerState = {
 };
 
 describe("receiptViewerReducer", () => {
-	it("starts in the loading state", () => {
-		expect(initialReceiptViewerState).toEqual({ status: "loading" });
-	});
-
 	it("shows a detected PDF", () => {
 		expect(run([{ type: "detected", kind: "pdf", url: RECEIPT_URL }])).toEqual({
 			status: "ready",

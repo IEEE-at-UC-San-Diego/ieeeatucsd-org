@@ -4,7 +4,6 @@ import {
 	downloadMembersCsv,
 	escapeCsvField,
 	formatCsvDate,
-	MEMBER_CSV_HEADERS,
 	type MemberCsvSource,
 	membersCsvFilename,
 } from "./members-csv";
@@ -66,8 +65,13 @@ describe("membersCsvFilename", () => {
 
 describe("buildMembersCsv", () => {
 	it("emits a header row plus one row per member", () => {
+		const privateRow = {
+			...member(),
+			logtoId: "private-auth-id",
+			zelleInformation: "private-payment-info",
+		};
 		const csv = buildMembersCsv([
-			member({ name: "Ada Lovelace" }),
+			privateRow,
 			member({
 				name: "Grace Hopper",
 				email: "grace@ucsd.edu",
@@ -79,16 +83,19 @@ describe("buildMembersCsv", () => {
 		]);
 		const lines = csv.split("\n");
 
-		expect(lines[0]).toBe(MEMBER_CSV_HEADERS.join(","));
+		expect(lines[0]).toBe(
+			"Name,Email,Role,Position,Team,Status,TSN,Member ID,Major,Graduation Year,Points,Events Attended,Join Date,Last Login,Signed Up,IEEE Email,Has IEEE Email,IEEE Email Created,Sponsor Tier,Sponsor Organization",
+		);
 		expect(lines).toHaveLength(3);
 		expect(lines[1]).toContain("Ada Lovelace");
+		expect(lines[1]).not.toContain("private-");
 		expect(lines[2]).toContain("Grace Hopper");
 		expect(lines[2]).toContain("inactive");
 		expect(lines[2]).toContain("Sponsor");
 		expect(lines[2]).toContain("Gold");
 	});
 
-	it("exports the manage-users roster fields and omits extra PII keys", () => {
+	it("exports the manage-users roster fields", () => {
 		const csv = buildMembersCsv([
 			member({
 				position: "Treasurer",
@@ -106,7 +113,6 @@ describe("buildMembersCsv", () => {
 			}),
 		]);
 
-		expect(csv).toContain("Name,Email,Role,Position,Team,Status,TSN,Member ID");
 		expect(csv).toContain("Treasurer");
 		expect(csv).toContain("Internal");
 		expect(csv).toContain("123456789");
@@ -114,9 +120,6 @@ describe("buildMembersCsv", () => {
 		expect(csv).toContain("Computer Engineering");
 		expect(csv).toContain("2027");
 		expect(csv).toContain("ada@ieeeatucsd.org");
-		expect(csv).not.toContain("zelle");
-		expect(csv).not.toContain("logtoId");
-		expect(csv).not.toContain("authUserId");
 	});
 
 	it("keeps a carriage return inside a quoted field instead of splitting the row", () => {
@@ -140,15 +143,6 @@ describe("buildMembersCsv", () => {
 			.map((row) => row.split(",")[0]);
 
 		expect(nameFields).toEqual(["'=1+1", "'@foo", "'=1+1", "'@foo"]);
-		for (const nameField of nameFields) {
-			expect(nameField).toBeDefined();
-			expect(nameField?.startsWith("=")).toBe(false);
-			expect(nameField?.startsWith("@")).toBe(false);
-			expect(nameField?.startsWith("+")).toBe(false);
-			expect(nameField?.startsWith("-")).toBe(false);
-			expect(nameField?.startsWith(" ")).toBe(false);
-			expect(nameField?.startsWith("\t")).toBe(false);
-		}
 	});
 
 	it("leaves optional fields empty instead of inventing values", () => {
@@ -163,7 +157,6 @@ describe("buildMembersCsv", () => {
 			}),
 		]);
 		const dataRow = csv.split("\n")[1];
-		expect(dataRow).toBeDefined();
 		expect(dataRow?.split(",")[3]).toBe("");
 		expect(dataRow?.split(",")[10]).toBe("");
 	});

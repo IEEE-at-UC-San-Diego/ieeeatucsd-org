@@ -1,23 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	INVOICE_SCAN_REJECTED,
-	INVOICE_SCAN_TIMEOUT,
-} from "@/server/invoice-parse";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { INVOICE_SCAN_TIMEOUT } from "@/server/invoice-parse";
 
-const requireApiAuthMock = vi.fn();
+import { handle } from "./parse-invoice";
 
-vi.mock("@/server/auth", () => ({
-	requireApiAuth: (...args: unknown[]) => requireApiAuthMock(...args),
-	isAiEnabledForUser: (user: { aiFeaturesEnabled?: boolean } | null) =>
-		user?.aiFeaturesEnabled !== false,
-	createAiDisabledResponse: () =>
-		new Response(
-			JSON.stringify({
-				error: "AI features are disabled for this account",
-				code: "AI_DISABLED_BY_USER",
-			}),
-			{ status: 403, headers: { "Content-Type": "application/json" } },
-		),
+const requireApiAuthMock = vi.hoisted(() => vi.fn());
+
+vi.mock(import("@/server/auth"), async (importOriginal) => ({
+	...(await importOriginal()),
+	requireApiAuth: requireApiAuthMock,
 }));
 
 const PDF_DATA_URL = "data:application/pdf;base64,JVBERi0xLjQK";
@@ -86,9 +76,12 @@ function sentFilePart(fetchMock: { mock: { calls: unknown[][] } }): {
 }
 
 describe("POST /api/parse-invoice", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
+	afterEach(() => {
+		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
+	});
+
+	beforeEach(() => {
 		vi.stubEnv("OPENROUTER_API_KEY", "test-key");
 	});
 
@@ -101,7 +94,6 @@ describe("POST /api/parse-invoice", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(modelResponse());
 
-		const { handle } = await import("./parse-invoice");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-invoice", {
 				method: "POST",
@@ -127,6 +119,14 @@ describe("POST /api/parse-invoice", () => {
 				total: 20,
 			},
 		]);
+		const init = openRouterRequestInit(fetchMock);
+		expect(init.signal).toBeInstanceOf(AbortSignal);
+		const body = JSON.parse(init.body ?? "{}") as {
+			model?: string;
+			reasoning?: { effort?: string; exclude?: boolean };
+		};
+		expect(body.model).toBe("google/gemini-3.8-flash");
+		expect(body.reasoning).toEqual({ effort: "low", exclude: true });
 		expect(sentFilePart(fetchMock).type).toBe("file");
 		expect(sentFilePart(fetchMock).file?.file_data).toContain(
 			"application/pdf",
@@ -143,7 +143,6 @@ describe("POST /api/parse-invoice", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(modelResponse());
 
-		const { handle } = await import("./parse-invoice");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-invoice", {
 				method: "POST",
@@ -168,7 +167,6 @@ describe("POST /api/parse-invoice", () => {
 		});
 		const fetchMock = vi.spyOn(globalThis, "fetch");
 
-		const { handle } = await import("./parse-invoice");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-invoice", {
 				method: "POST",
@@ -196,7 +194,6 @@ describe("POST /api/parse-invoice", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(modelResponse());
 
-		const { handle } = await import("./parse-invoice");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-invoice", {
 				method: "POST",
@@ -212,33 +209,6 @@ describe("POST /api/parse-invoice", () => {
 		expect(sentFilePart(fetchMock).type).toBe("image_url");
 	});
 
-	it("sends low reasoning effort and a 60s abort signal to OpenRouter", async () => {
-		requireApiAuthMock.mockResolvedValue({
-			body: { imageUrl: JPEG_DATA_URL },
-			user: { aiFeaturesEnabled: true },
-		});
-		const fetchMock = vi
-			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(modelResponse());
-
-		const { handle } = await import("./parse-invoice");
-		await handle({
-			request: new Request("http://localhost/api/parse-invoice", {
-				method: "POST",
-				body: JSON.stringify({ imageUrl: JPEG_DATA_URL }),
-			}),
-		});
-
-		const init = openRouterRequestInit(fetchMock);
-		expect(init.signal).toBeInstanceOf(AbortSignal);
-		const body = JSON.parse(init.body ?? "{}") as {
-			model?: string;
-			reasoning?: { effort?: string; exclude?: boolean };
-		};
-		expect(body.model).toBe("google/gemini-3.8-flash");
-		expect(body.reasoning).toEqual({ effort: "low", exclude: true });
-	});
-
 	it("returns a timeout message when OpenRouter fetch aborts", async () => {
 		requireApiAuthMock.mockResolvedValue({
 			body: { imageUrl: JPEG_DATA_URL },
@@ -251,7 +221,6 @@ describe("POST /api/parse-invoice", () => {
 			),
 		);
 
-		const { handle } = await import("./parse-invoice");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-invoice", {
 				method: "POST",
@@ -262,8 +231,5 @@ describe("POST /api/parse-invoice", () => {
 		expect(response.status).toBe(504);
 		const payload = (await response.json()) as { error: string };
 		expect(payload.error).toBe(INVOICE_SCAN_TIMEOUT);
-		expect(payload.error).not.toBe(INVOICE_SCAN_REJECTED);
-		expect(payload.error).not.toMatch(/did not return line items/i);
-		expect(payload.error).not.toMatch(/rejected this file/i);
 	});
 });

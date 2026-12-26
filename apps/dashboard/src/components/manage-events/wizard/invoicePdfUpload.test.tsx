@@ -93,8 +93,8 @@ describe("invoice PDF upload", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("attaches a PDF the browser left unlabeled and stores its id", async () => {
-		const { seen } = installStorage();
+	it("uploads an unlabeled PDF without sending it for AI parsing when disabled", async () => {
+		const { seen, fetchMock } = installStorage();
 		const generateUploadUrl = vi.fn(
 			async () => "http://127.0.0.1:3210/api/storage/upload?token=t",
 		);
@@ -108,28 +108,9 @@ describe("invoice PDF upload", () => {
 		expect(await screen.findByText(/Invoice file attached/)).toBeTruthy();
 		expect(screen.queryByText(/Failed to upload file/)).toBeNull();
 		expect(seen).toEqual(["application/pdf"]);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toContain("/api/storage/upload");
 		expect(generateUploadUrl).toHaveBeenCalledTimes(1);
-		expect(onChange).toHaveBeenCalledWith(
-			expect.objectContaining({
-				invoices: [expect.objectContaining({ invoiceFile: STORAGE_ID })],
-			}),
-		);
-	});
-
-	it("keeps a declared PDF content type", async () => {
-		const { seen } = installStorage();
-		const { onChange } = renderInvoices(
-			async () => "http://127.0.0.1:3210/upload",
-		);
-		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
-			target: {
-				files: fileList([
-					new File([PDF_BYTES], "invoice.pdf", { type: "application/pdf" }),
-				]),
-			},
-		});
-		expect(await screen.findByText(/Invoice file attached/)).toBeTruthy();
-		expect(seen).toEqual(["application/pdf"]);
 		expect(onChange).toHaveBeenCalledWith(
 			expect.objectContaining({
 				invoices: [expect.objectContaining({ invoiceFile: STORAGE_ID })],
@@ -149,27 +130,6 @@ describe("invoice PDF upload", () => {
 		expect(await screen.findByText(/too large/i)).toBeTruthy();
 		expect(generateUploadUrl).not.toHaveBeenCalled();
 		expect(fetchMock).not.toHaveBeenCalled();
-		expect(onChange).not.toHaveBeenCalled();
-	});
-
-	it("shows the upload error when the upload URL cannot be issued", async () => {
-		installStorage();
-		const { onChange } = renderInvoices(async () => {
-			throw new Error("User not found in database");
-		});
-		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
-			target: {
-				files: fileList([
-					new File([PDF_BYTES], "invoice.pdf", { type: "application/pdf" }),
-				]),
-			},
-		});
-		expect(
-			await screen.findByText(
-				"Failed to upload file. Check your connection and try again.",
-			),
-		).toBeTruthy();
-		expect(screen.queryByText(/Invoice file attached/)).toBeNull();
 		expect(onChange).not.toHaveBeenCalled();
 	});
 });

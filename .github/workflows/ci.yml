@@ -29,8 +29,7 @@ jobs:
             ${{ runner.os }}-turbo-
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm typecheck
+      - run: pnpm exec turbo run check typecheck
       - run: pnpm test
 
   docker:
@@ -49,8 +48,10 @@ jobs:
           file: Dockerfile
           target: ${{ matrix.target }}
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Both targets can reuse main's layers. PR caches are scoped to one PR
+          # and exporting them takes longer than building the images.
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope={0},mode=max', matrix.target) || '' }}
           build-args: |
             PUBLIC_DASHBOARD_URL=https://dashboard.example.com
             PUBLIC_GOOGLE_CALENDAR_ID=placeholder@group.calendar.google.com

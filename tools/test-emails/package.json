@@ -5,9 +5,7 @@
   "type": "module",
   "scripts": {
     "preview": "tsx src/index.ts --preview",
-    "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit",
-    "test": "tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ieeeatucsd/email": "workspace:*",
