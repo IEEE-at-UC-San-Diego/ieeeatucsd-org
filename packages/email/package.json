@@ -8,8 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "check": "vitest run"
+    "test": "vitest run"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

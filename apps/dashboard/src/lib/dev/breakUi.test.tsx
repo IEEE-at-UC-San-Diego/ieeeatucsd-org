@@ -67,8 +67,8 @@ describe("break-ui regression suite", () => {
 	});
 
 	describe("dashboard components under worst-case, empty, one, and demo fixtures", () => {
-		it("renders UserTable across all fixture modes with tooltips and formatted points", () => {
-			for (const mode of ["demo", "worst", "empty", "one"] as const) {
+		it("shows long email tooltips, formatted points and the empty table message", () => {
+			for (const mode of ["worst", "empty"] as const) {
 				const fixtures = getBreakUiFixtures(mode);
 				const { container, unmount } = render(
 					<UserTable

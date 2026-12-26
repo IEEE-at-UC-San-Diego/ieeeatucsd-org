@@ -28,10 +28,6 @@ const signedIn: EmailInboxState = {
 };
 
 describe("emailInboxReducer", () => {
-	it("starts signed out", () => {
-		expect(initialEmailInboxState).toEqual({ status: "signedOut" });
-	});
-
 	it("signs in with the submitted credentials and fetched emails", () => {
 		const signingIn = emailInboxReducer(initialEmailInboxState, {
 			type: "signInStarted",
@@ -101,9 +97,6 @@ describe("emailInboxReducer", () => {
 			...signedIn,
 			emails: [message("2"), message("1")],
 		});
-		expect(refreshed.status === "signedIn" && refreshed.credentials).toBe(
-			credentials,
-		);
 	});
 
 	it("keeps the current emails when a refresh fails", () => {

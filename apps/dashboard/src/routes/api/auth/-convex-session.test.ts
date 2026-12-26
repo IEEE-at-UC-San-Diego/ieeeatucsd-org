@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const requireApiAuthMock = vi.fn();
-const createConvexSessionTokenMock = vi.fn();
+import { handleConvexSession } from "./convex-session";
+
+const { requireApiAuthMock, createConvexSessionTokenMock } = vi.hoisted(() => ({
+	requireApiAuthMock: vi.fn(),
+	createConvexSessionTokenMock: vi.fn(),
+}));
 
 vi.mock("@/server/auth", () => ({
 	requireApiAuth: requireApiAuthMock,
@@ -26,7 +30,6 @@ describe("POST /api/auth/convex-session", () => {
 			payload: { exp: 1_700_000_000 },
 		});
 
-		const { handleConvexSession } = await import("./convex-session");
 		const response = await handleConvexSession({
 			request: new Request("http://localhost/api/auth/convex-session", {
 				method: "POST",
@@ -63,7 +66,6 @@ describe("POST /api/auth/convex-session", () => {
 			}),
 		);
 
-		const { handleConvexSession } = await import("./convex-session");
 		const response = await handleConvexSession({
 			request: new Request("http://localhost/api/auth/convex-session", {
 				method: "POST",

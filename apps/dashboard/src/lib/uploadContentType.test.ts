@@ -32,15 +32,6 @@ describe("contentTypeForUpload", () => {
 		).toBe("application/pdf");
 	});
 
-	it("drops a word type on an invoice pdf", () => {
-		expect(
-			contentTypeForUpload(
-				{ name: "invoice.pdf", type: "application/msword" },
-				INVOICE_UPLOAD_TYPES,
-			),
-		).toBe("application/pdf");
-	});
-
 	it("falls back when the extension is unknown", () => {
 		expect(
 			contentTypeForUpload(

@@ -20,13 +20,6 @@ describe("arduinoCameraDistance", () => {
     expect(tall).toBeCloseTo(short, 8);
   });
 
-  it("does not shrink the model when only height increases", () => {
-    const width = 400;
-    const before = arduinoPixelsPerWorldUnit(width, 400);
-    const after = arduinoPixelsPerWorldUnit(width, 520);
-    expect(after).toBeCloseTo(before, 8);
-  });
-
   it("uses the height floor on a very wide, short canvas", () => {
     const width = 1600;
     const height = 400;

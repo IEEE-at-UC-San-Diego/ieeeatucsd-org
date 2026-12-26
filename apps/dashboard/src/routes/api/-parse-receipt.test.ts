@@ -1,19 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const requireApiAuthMock = vi.fn();
+import { handle } from "./parse-receipt";
 
-vi.mock("@/server/auth", () => ({
-	requireApiAuth: (...args: unknown[]) => requireApiAuthMock(...args),
-	isAiEnabledForUser: (user: { aiFeaturesEnabled?: boolean } | null) =>
-		user?.aiFeaturesEnabled !== false,
-	createAiDisabledResponse: () =>
-		new Response(
-			JSON.stringify({
-				error: "AI features are disabled for this account",
-				code: "AI_DISABLED_BY_USER",
-			}),
-			{ status: 403, headers: { "Content-Type": "application/json" } },
-		),
+const requireApiAuthMock = vi.hoisted(() => vi.fn());
+
+vi.mock(import("@/server/auth"), async (importOriginal) => ({
+	...(await importOriginal()),
+	requireApiAuth: requireApiAuthMock,
 }));
 
 const JPEG_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
@@ -37,9 +30,12 @@ function modelResponse() {
 }
 
 describe("POST /api/parse-receipt", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
+	afterEach(() => {
+		vi.restoreAllMocks();
 		vi.unstubAllEnvs();
+	});
+
+	beforeEach(() => {
 		vi.stubEnv("OPENROUTER_API_KEY", "test-key");
 	});
 
@@ -52,7 +48,6 @@ describe("POST /api/parse-receipt", () => {
 			.spyOn(globalThis, "fetch")
 			.mockResolvedValue(modelResponse());
 
-		const { handle } = await import("./parse-receipt");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-receipt", {
 				method: "POST",
@@ -61,48 +56,15 @@ describe("POST /api/parse-receipt", () => {
 		});
 
 		expect(response.status).toBe(200);
-		const init = (fetchMock.mock.calls.find(
-			(call) =>
-				typeof call[0] === "string" &&
-				call[0].includes("openrouter.ai/api/v1/chat/completions"),
-		)?.[1] ?? {}) as { body?: string };
-		const body = JSON.parse(init.body ?? "{}") as {
-			model?: string;
-			temperature?: number;
-			response_format?: { type?: string };
-			reasoning?: { effort?: string; exclude?: boolean };
-			plugins?: unknown;
-		};
+		const init = fetchMock.mock.calls.find(([url]) =>
+			String(url).includes("openrouter.ai/api/v1/chat/completions"),
+		)?.[1];
+		expect(init?.signal).toBeInstanceOf(AbortSignal);
+		const body = JSON.parse(String(init?.body));
 		expect(body.model).toBe("google/gemini-3.8-flash");
 		expect(body.response_format).toEqual({ type: "json_object" });
 		expect(body.temperature).toBe(0);
 		expect(body.reasoning).toEqual({ effort: "low", exclude: true });
-		expect(body.plugins).toBeUndefined();
-	});
-
-	it("passes an abort signal to OpenRouter", async () => {
-		requireApiAuthMock.mockResolvedValue({
-			body: { imageUrl: JPEG_DATA_URL },
-			user: { aiFeaturesEnabled: true },
-		});
-		const fetchMock = vi
-			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(modelResponse());
-
-		const { handle } = await import("./parse-receipt");
-		await handle({
-			request: new Request("http://localhost/api/parse-receipt", {
-				method: "POST",
-				body: JSON.stringify({ imageUrl: JPEG_DATA_URL }),
-			}),
-		});
-
-		const init = (fetchMock.mock.calls.find(
-			(call) =>
-				typeof call[0] === "string" &&
-				call[0].includes("openrouter.ai/api/v1/chat/completions"),
-		)?.[1] ?? {}) as { signal?: AbortSignal };
-		expect(init.signal).toBeInstanceOf(AbortSignal);
 	});
 
 	it("returns 504 when the OpenRouter fetch times out", async () => {
@@ -117,7 +79,6 @@ describe("POST /api/parse-receipt", () => {
 			),
 		);
 
-		const { handle } = await import("./parse-receipt");
 		const response = await handle({
 			request: new Request("http://localhost/api/parse-receipt", {
 				method: "POST",

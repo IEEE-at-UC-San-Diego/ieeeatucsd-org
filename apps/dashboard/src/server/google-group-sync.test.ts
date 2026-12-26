@@ -12,23 +12,6 @@ vi.mock("@/server/google-groups", () => ({
 		};
 		return map[role] || null;
 	},
-	getGoogleGroupSyncPlan: (role: string) => {
-		const map: Record<string, string> = {
-			"Executive Officer": "executiveofficers@ieeeatucsd.org",
-			Administrator: "executiveofficers@ieeeatucsd.org",
-			"General Officer": "generalofficers@ieeeatucsd.org",
-			"Past Officer": "pastofficers@ieeeatucsd.org",
-		};
-		const targetGroup = map[role] || null;
-		return {
-			targetGroup,
-			groupsToRemove: [
-				"executiveofficers@ieeeatucsd.org",
-				"generalofficers@ieeeatucsd.org",
-				"pastofficers@ieeeatucsd.org",
-			].filter((group) => group !== targetGroup),
-		};
-	},
 	syncGoogleGroupsForRole: syncGoogleGroupsForRoleMock,
 }));
 

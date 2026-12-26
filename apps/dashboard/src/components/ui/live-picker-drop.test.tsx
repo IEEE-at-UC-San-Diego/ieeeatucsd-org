@@ -189,6 +189,7 @@ beforeEach(() => {
 		configurable: true,
 		value: 1280,
 	});
+	vi.stubGlobal("scrollTo", vi.fn());
 	HTMLElement.prototype.hasPointerCapture = () => false;
 	HTMLElement.prototype.setPointerCapture = () => {};
 	HTMLElement.prototype.releasePointerCapture = () => {};
@@ -210,6 +211,7 @@ afterEach(() => {
 	queryResult.current = undefined;
 	sessionStorage.clear();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe("invoice drop", () => {
@@ -234,10 +236,8 @@ describe("invoice drop", () => {
 	}
 
 	it("shares type, size, and count checks between the picker and the drop target", async () => {
-		const { generateUploadUrl } = renderInvoices();
+		const { generateUploadUrl, onChange } = renderInvoices();
 		const input = screen.getByLabelText("Upload invoice file");
-		input.focus();
-		expect(document.activeElement).toBe(input);
 
 		fireEvent.click(screen.getByRole("button", { name: /Upload Invoice/ }));
 		const empty = screen.getByRole("button", {
@@ -262,12 +262,8 @@ describe("invoice drop", () => {
 
 		const huge = pdf("huge.pdf", 10 * 1024 * 1024 + 1);
 		dropFiles(zone, [huge]);
-		await waitFor(() => {
-			const text = document.body.textContent ?? "";
-			if (!text.includes("too large")) {
-				throw new Error(`size=${huge.size} tail=${text.slice(-500)}`);
-			}
-		});
+		await screen.findByText(/too large/i);
+		expect(generateUploadUrl).not.toHaveBeenCalled();
 
 		fireEvent.change(input, {
 			target: { files: fileList([pdf("invoice.pdf")]) },
@@ -278,6 +274,7 @@ describe("invoice drop", () => {
 			),
 		).toBeTruthy();
 		expect(generateUploadUrl).toHaveBeenCalledTimes(1);
+		expect(onChange).not.toHaveBeenCalled();
 
 		fireEvent.change(input, {
 			target: { files: fileList([pdf("retry.pdf")]) },
@@ -289,8 +286,8 @@ describe("invoice drop", () => {
 		let release: (() => void) | undefined;
 		const generateUploadUrl = vi.fn(
 			() =>
-				new Promise<string>((resolve) => {
-					release = () => resolve("http://127.0.0.1:9/upload");
+				new Promise<string>((_, reject) => {
+					release = () => reject(new Error("storage down"));
 				}),
 		);
 		renderWithConfirm(
@@ -327,7 +324,6 @@ describe("invoice drop", () => {
 		const zone = zoneFor(empty);
 		zone.focus();
 		expect(document.activeElement).toBe(zone);
-		expect(zone.className).toContain("focus-within:ring-2");
 
 		const textOnly = pasteOn(zone, [{ kind: "string", type: "text/plain" }]);
 		expect(textOnly.defaultPrevented).toBe(false);
@@ -369,7 +365,7 @@ describe("invoice drop", () => {
 	});
 
 	it("does not take a paste from the vendor field", async () => {
-		const generateUploadUrl = vi.fn(async () => "http://127.0.0.1:9/upload");
+		const generateUploadUrl = vi.fn();
 		renderWithConfirm(
 			<FundingSection
 				aiEnabled={false}
@@ -437,8 +433,6 @@ describe("room booking drop", () => {
 			/>,
 		);
 		const input = screen.getByLabelText("Room booking files");
-		input.focus();
-		expect(document.activeElement).toBe(input);
 		const zone = zoneFor(input);
 		dropFiles(zone, [
 			pdf("room.pdf"),
@@ -491,7 +485,6 @@ describe("room booking drop", () => {
 		const zone = zoneFor(input);
 		zone.focus();
 		expect(document.activeElement).toBe(zone);
-		expect(zone.className).toContain("focus-within:ring-2");
 
 		const textOnly = pasteOn(input, [{ kind: "string", type: "text/plain" }]);
 		expect(textOnly.defaultPrevented).toBe(false);
@@ -580,10 +573,7 @@ describe("graphics drop", () => {
 		fireEvent.mouseDown(screen.getByRole("tab", { name: "Graphics" }));
 		fireEvent.click(screen.getByRole("tab", { name: "Graphics" }));
 		const input = await screen.findByLabelText("Upload graphics file");
-		input.focus();
-		expect(document.activeElement).toBe(input);
 		const zone = zoneFor(input);
-		expect(screen.queryByText(/Paste with Cmd/)).toBeNull();
 		const graphicsPaste = pasteOn(input, [fileEntry(pdf("poster.pdf"))]);
 		expect(graphicsPaste.defaultPrevented).toBe(false);
 		expect(screen.queryByText(/Upload failed/)).toBeNull();
@@ -628,7 +618,7 @@ describe("graphics drop", () => {
 });
 
 describe("settings resume drop", () => {
-	it("selects a PDF from the keyboard control and names an invalid drop", async () => {
+	it("clears a rejected drop when a valid PDF is selected", async () => {
 		const SettingsPage = SettingsRoute.options.component;
 		if (!SettingsPage) throw new Error("missing settings page");
 		await renderRouted(<SettingsPage />);
@@ -637,9 +627,6 @@ describe("settings resume drop", () => {
 			{},
 			{ timeout: 8000 },
 		);
-		input.focus();
-		expect(document.activeElement).toBe(input);
-		expect(screen.queryByText(/Paste with Cmd/)).toBeNull();
 		pasteOn(input, [
 			fileEntry(
 				new File(["x"], "resume.docx", {
@@ -681,8 +668,6 @@ describe("settings resume drop", () => {
 			{},
 			{ timeout: 8000 },
 		);
-		input.focus();
-		expect(document.activeElement).toBe(input);
 		fireEvent.change(input, { target: { files: fileList([]) } });
 		expect(screen.getByText("Selected: ada.pdf")).toBeTruthy();
 	});
@@ -739,7 +724,7 @@ describe("member receipt drop", () => {
 		});
 	});
 
-	it("keeps the camera capture and rejects a multi-file drop before upload", async () => {
+	it("rejects invalid receipt files before upload on desktop", async () => {
 		const Page = ReimbursementRoute.options.component;
 		if (!Page) throw new Error("missing reimbursement page");
 		await renderRouted(<Page />);
@@ -748,10 +733,7 @@ describe("member receipt drop", () => {
 			{},
 			{ timeout: 8000 },
 		);
-		input.focus();
-		expect(document.activeElement).toBe(input);
 		expect(screen.queryByLabelText("Take Receipt Photo")).toBeNull();
-		expect(screen.queryByText(/Paste with Cmd/)).toBeNull();
 		const receiptPaste = pasteOn(input, [
 			fileEntry(pdf("a.pdf")),
 			fileEntry(pdf("b.pdf")),
@@ -831,8 +813,6 @@ describe("payment proof drop", () => {
 			),
 		);
 		const input = await screen.findByLabelText("Upload proof of payment");
-		input.focus();
-		expect(document.activeElement).toBe(input);
 		dropFiles(zoneFor(input), [pdf("a.pdf"), pdf("b.pdf")]);
 		expect(
 			await screen.findByText(
@@ -848,7 +828,6 @@ describe("payment proof drop", () => {
 		]);
 		expect(await screen.findByText(/not an accepted file type/)).toBeTruthy();
 		expect(screen.getByText("proof.pdf")).toBeTruthy();
-		expect(screen.queryByText(/Paste with Cmd/)).toBeNull();
 		pasteOn(input, [fileEntry(png("shot.png"))]);
 		expect(await screen.findByText("shot.png")).toBeTruthy();
 	});

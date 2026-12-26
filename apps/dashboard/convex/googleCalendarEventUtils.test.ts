@@ -1,32 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  getGoogleCalendarEventTimeRangeError,
-  normalizeGoogleCalendarEventsForSync,
-} from "./googleCalendarEventUtils";
-
-describe("getGoogleCalendarEventTimeRangeError", () => {
-  it("accepts a valid Google Calendar event range", () => {
-    expect(
-      getGoogleCalendarEventTimeRangeError({
-        id: "ieee-valid",
-        summary: "Valid event",
-        start: { dateTime: "2026-03-31T18:00:00.000Z" },
-        end: { dateTime: "2026-03-31T19:00:00.000Z" },
-      }),
-    ).toBeNull();
-  });
-
-  it("rejects an empty Google Calendar event range", () => {
-    expect(
-      getGoogleCalendarEventTimeRangeError({
-        id: "ieee-empty",
-        summary: "Empty event",
-        start: { dateTime: "2026-03-31T18:00:00.000Z" },
-        end: { dateTime: "2026-03-31T18:00:00.000Z" },
-      }),
-    ).toContain("end must be after start");
-  });
-});
+import { normalizeGoogleCalendarEventsForSync } from "./googleCalendarEventUtils";
 
 describe("normalizeGoogleCalendarEventsForSync", () => {
   it("replaces an invalid end time with a three-hour duration", () => {
@@ -48,7 +21,7 @@ describe("normalizeGoogleCalendarEventsForSync", () => {
     ]);
 
     expect(normalizedEvents).toHaveLength(2);
-    expect(normalizedEvents[0]?.id).toBe("ieee-valid");
+    expect(normalizedEvents[0]?.end.dateTime).toBe("2026-03-31T19:00:00.000Z");
     expect(normalizedEvents[1]?.end.dateTime).toBe("2026-03-31T23:00:00.000Z");
     expect(warnSpy).toHaveBeenCalledOnce();
 

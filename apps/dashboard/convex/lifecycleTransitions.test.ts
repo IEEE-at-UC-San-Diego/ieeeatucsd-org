@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assertAccountCanAct,
   transitionAccountStatus,
@@ -378,13 +378,14 @@ describe("officer invitation transitions", () => {
     ).toBe(false);
   });
 
-  it("rejects an unauthenticated side-effect writer", () => {
-    const previous = process.env.CONVEX_SESSION_SECRET;
-    process.env.CONVEX_SESSION_SECRET = "server-secret";
+  it("rejects an unauthenticated side-effect writer", ({ onTestFinished }) => {
+    vi.stubEnv("CONVEX_SESSION_SECRET", "server-secret");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     expect(() => assertInvitationServerWriter(undefined)).toThrow(/Unauthorized/);
     expect(() => assertInvitationServerWriter("other")).toThrow(/Unauthorized/);
     expect(() => assertInvitationServerWriter("server-secret")).not.toThrow();
-    process.env.CONVEX_SESSION_SECRET = previous;
   });
 });
 
@@ -442,7 +443,7 @@ describe("fund request transitions", () => {
     );
   });
 
-  it("never writes a draft audit action", () => {
+  it("maps status changes and same-status edits to fund audit actions", () => {
     expect(fundAuditAction("needs_info", "submitted")).toBe("info_provided");
     expect(fundAuditAction("submitted", "approved")).toBe("approved");
     expect(fundAuditAction("approved", "completed")).toBe("completed");

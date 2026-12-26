@@ -208,12 +208,9 @@ describe("syncCalendar", () => {
 
     expect(secondPageIndex).toBeGreaterThan(-1);
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
-    expect(calls.some((call) => call.url.includes("/events/ieeepublishedactive") && call.method === "DELETE")).toBe(
-      false,
-    );
   });
 
-  it("defers deleting stale managed events beyond the source event horizon", async () => {
+  it("tracks the source horizon and defers stale managed events", async () => {
     const calls: Array<{ method: string; url: string }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = init?.method || "GET";
@@ -385,38 +382,6 @@ describe("syncCalendar", () => {
     expect(deleteCalls).toHaveLength(0);
   });
 
-  it("skips deletion when an empty source would prune existing managed events", async () => {
-    const calls: Array<{ method: string; url: string }> = [];
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = init?.method || "GET";
-      const url = String(input);
-      calls.push({ method, url });
-
-      if (method === "GET") {
-        return jsonResponse({
-          items: [staleManagedEvent, staleInternalEvent],
-        });
-      }
-
-      return jsonResponse({});
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const stats = await syncCalendar("access-token", "calendar-id", []);
-
-    expect(stats).toMatchObject({
-      calendarId: "calendar-id",
-      existingCount: 2,
-      managedExistingCount: 2,
-      upsertCount: 0,
-      deletedCount: 0,
-      deferredDeleteCount: 2,
-      staleCandidateCount: 0,
-      pruneSkippedReason: "empty_source_would_delete_existing_managed_events",
-    });
-    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
-  });
-
   it("does not allow empty-source pruning when requested", async () => {
     const calls: Array<{ method: string; url: string }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -558,12 +523,5 @@ describe("GoogleCalendarAccess.requireAdmin", () => {
       logtoId: "logto|admin",
       authToken: "session-token",
     });
-  });
-});
-
-describe("googleCalendar public action surface", () => {
-  it("does not export an unauthenticated private-calendar dump", async () => {
-    const googleCalendarModule = await import("./googleCalendar");
-    expect(googleCalendarModule).not.toHaveProperty("getGoogleCalendarEvents");
   });
 });

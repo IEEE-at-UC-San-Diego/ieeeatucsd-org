@@ -351,10 +351,6 @@ export function isAiFeatureEnabled(aiFeaturesEnabled?: boolean) {
 	return aiFeaturesEnabled !== false;
 }
 
-export function shouldAutoParseReceipt(aiEnabled: boolean) {
-	return aiEnabled;
-}
-
 function emptyLineItem(): LineItem {
 	return {
 		id: crypto.randomUUID(),
@@ -1846,14 +1842,13 @@ function ReceiptsStep({
 			receiptFile: fileUrl,
 			receiptFileType: file.type,
 		});
-		const autoParse = shouldAutoParseReceipt(aiEnabled);
 		dispatchReceiptOperation({
 			type: "uploadSucceeded",
 			receiptId,
 			token,
-			autoParse,
+			autoParse: aiEnabled,
 		});
-		if (autoParse) {
+		if (aiEnabled) {
 			await requestReceiptParse(receiptId, fileUrl, token);
 		}
 	};
