@@ -56,7 +56,7 @@ export const create = mutation({
     // Check for duplicate domain
     const existingDomain = await ctx.db
       .query("sponsorDomains")
-      .filter((q) => q.eq(q.field("domain"), args.domain.toLowerCase()))
+      .withIndex("by_domain", (q) => q.eq("domain", args.domain.toLowerCase()))
       .first();
 
     if (existingDomain) {
@@ -102,7 +102,7 @@ export const update = mutation({
     // Check for duplicate domain (excluding current domain)
     const existingDomain = await ctx.db
       .query("sponsorDomains")
-      .filter((q) => q.eq(q.field("domain"), args.domain.toLowerCase()))
+      .withIndex("by_domain", (q) => q.eq("domain", args.domain.toLowerCase()))
       .first();
 
     if (existingDomain && existingDomain._id !== args.id) {
