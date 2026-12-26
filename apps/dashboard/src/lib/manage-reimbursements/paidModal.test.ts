@@ -217,7 +217,7 @@ describe("toPaymentDetails", () => {
 			),
 		).toEqual({
 			confirmationNumber: "ZEL-123",
-			paymentDate: Date.UTC(2026, 10, 1),
+			paymentDate: Date.UTC(2026, 10, 1, 12),
 			amountPaid: 42.5,
 			proofFileUrl: "https://p",
 			memo: "Thanks",

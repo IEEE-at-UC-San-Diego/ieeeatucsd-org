@@ -155,14 +155,31 @@ export function buildPaymentReviewForm(
 	};
 }
 
+function paidAmount(typed: string, fallback: number): number {
+	const trimmed = typed.trim();
+	if (trimmed === "") return fallback;
+	const parsed = Number(trimmed);
+	return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/** Noon UTC stays on that calendar day in Pacific time. A date-only input is UTC midnight, which is the previous evening there. */
+function paymentInstant(value: string, now: number): number {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (!match) {
+		const parsed = new Date(value || now).getTime();
+		return Number.isFinite(parsed) ? parsed : now;
+	}
+	return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+}
+
 export function toPaymentDetails(
 	form: PaymentReviewForm,
 	options: { proofUrl: string | null; fallbackAmount: number; now: number },
 ) {
 	return {
 		confirmationNumber: form.confirmationNumber.trim(),
-		paymentDate: new Date(form.paymentDate || options.now).getTime(),
-		amountPaid: Number.parseFloat(form.amount) || options.fallbackAmount,
+		paymentDate: paymentInstant(form.paymentDate, options.now),
+		amountPaid: paidAmount(form.amount, options.fallbackAmount),
 		proofFileUrl: options.proofUrl || undefined,
 		memo: form.memo || undefined,
 	};
