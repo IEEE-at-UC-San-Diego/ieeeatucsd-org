@@ -7,6 +7,8 @@ dist/
 .cursor/*
 !.cursor/environment.json
 !.cursor/skills/
+!.cursor/rules/
+!.cursor/rules/*
 
 final_review_gate.py
 
