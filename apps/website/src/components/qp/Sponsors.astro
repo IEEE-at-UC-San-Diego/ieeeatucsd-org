@@ -1,0 +1,22 @@
+---
+import { Image } from "astro:assets";
+import vtsLogo from "../../images/logos/IEEE_VTS_logo.png";
+import SectionHeading from "../core/SectionHeading.astro";
+
+const cell =
+  "flex h-28 items-center justify-center overflow-hidden border-b border-r border-ieee-blue-100/12 p-6 md:h-36";
+const logo =
+  "max-h-[78%] w-auto max-w-[86%] object-contain brightness-0 invert opacity-80 transition duration-300 hover:opacity-100";
+---
+
+<section class="page-section" aria-labelledby="sponsors-heading">
+  <SectionHeading id="sponsors-heading" title="Meet Our Sponsors" />
+  <div
+    class="mt-10 grid max-w-sm grid-cols-1 border-l border-t border-ieee-blue-100/12 md:mt-12"
+    data-reveal
+  >
+    <div class={cell}>
+      <Image src={vtsLogo} alt="IEEE VTS logo" class={logo} />
+    </div>
+  </div>
+</section>
