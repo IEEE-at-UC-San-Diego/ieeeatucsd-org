@@ -106,9 +106,11 @@ const searchSchema = z.object({
 
 type ManageEventsSearch = z.infer<typeof searchSchema>;
 
+const listAllArgs = { omitCalendarMetadata: true };
+
 export const Route = createFileRoute("/_dashboard/manage-events")({
 	validateSearch: searchSchema,
-	loader: (ctx) => prefetchAuthedQuery(api.events.listAll, undefined, ctx),
+	loader: (ctx) => prefetchAuthedQuery(api.events.listAll, listAllArgs, ctx),
 	component: ManageEventsPage,
 });
 
@@ -135,7 +137,7 @@ function ManageEventsPage() {
 	// Single unified query — events and eventRequests are now one table
 	const eventsData = useAuthedQuery(
 		api.events.listAll,
-		logtoId ? { logtoId } : "skip",
+		logtoId ? listAllArgs : "skip",
 	);
 	const cachedEventsDataRef = useRef<{
 		logtoId: string;

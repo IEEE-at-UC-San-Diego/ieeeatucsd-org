@@ -274,7 +274,11 @@ export const listForOfficerCalendar = query({
 });
 
 export const listAll = query({
-  args: { logtoId: v.string(), authToken: v.string() },
+  args: {
+    logtoId: v.string(),
+    authToken: v.string(),
+    omitCalendarMetadata: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     await requireOfficerAccess(ctx, args.logtoId, args.authToken);
     const events = await ctx.db.query("events").collect();
@@ -388,8 +392,12 @@ export const listAll = query({
           attendees: enrichedAttendees.sort(
             (a, b) => b.timeCheckedIn - a.timeCheckedIn
           ),
-          ...(event.published ? getPublicCalendarMeta(event._id) : {}),
-          ...getPrivateCalendarMeta("published", event._id),
+          ...(!args.omitCalendarMetadata && event.published
+            ? getPublicCalendarMeta(event._id)
+            : {}),
+          ...(args.omitCalendarMetadata
+            ? {}
+            : getPrivateCalendarMeta("published", event._id)),
         };
       })
     );
