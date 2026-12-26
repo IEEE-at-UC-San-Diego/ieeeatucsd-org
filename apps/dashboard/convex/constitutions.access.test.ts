@@ -13,7 +13,7 @@ vi.mock("./permissions", () => ({
   requireAdminAccess,
 }));
 
-import { get, getAuditLog, getByTitle } from "./constitutions";
+import { get, getAuditLog, getByTitle, getSections } from "./constitutions";
 
 type QueryHandler = {
   args: object;
@@ -183,5 +183,55 @@ describe("constitution read auth", () => {
     ).rejects.toThrow(/admin access required/);
 
     expect(ctx.db.query).not.toHaveBeenCalled();
+  });
+
+  it("requires officer access before reading constitution sections", async () => {
+    const order: string[] = [];
+    requireOfficerAccess.mockImplementation(async () => {
+      order.push("auth");
+      return { role: "General Officer" };
+    });
+    const sections = [{ id: "sec-1", title: "Article I" }];
+    const ctx = {
+      db: {
+        get: vi.fn(async () => {
+          order.push("read");
+          return { sections };
+        }),
+      },
+    };
+
+    await expect(
+      asQuery(getSections).handler(ctx, {
+        logtoId: "officer",
+        authToken: "token",
+        constitutionId: "constitutions:1",
+      }),
+    ).resolves.toEqual(sections);
+
+    expect(order).toEqual(["auth", "read"]);
+    expect(requireOfficerAccess).toHaveBeenCalledWith(ctx, "officer", "token");
+    expect(Object.keys(asQuery(getSections).args).sort()).toEqual([
+      "authToken",
+      "constitutionId",
+      "logtoId",
+    ]);
+  });
+
+  it("does not read constitution sections when officer access fails", async () => {
+    requireOfficerAccess.mockRejectedValue(
+      new Error("Insufficient permissions: officer access required"),
+    );
+    const ctx = { db: { get: vi.fn() } };
+
+    await expect(
+      asQuery(getSections).handler(ctx, {
+        logtoId: "member",
+        authToken: "token",
+        constitutionId: "constitutions:1",
+      }),
+    ).rejects.toThrow(/officer access required/);
+
+    expect(ctx.db.get).not.toHaveBeenCalled();
   });
 });

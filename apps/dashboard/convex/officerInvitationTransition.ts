@@ -1,3 +1,5 @@
+import { assertServerWriter } from "./permissions";
+
 export const INVITATION_EXPIRED = "Invitation has expired";
 
 export type InvitationStatus = "pending" | "accepted" | "declined" | "expired";
@@ -94,10 +96,7 @@ export function expiredInvitationFailure(
 }
 
 export function assertInvitationServerWriter(provided: string | undefined) {
-  const expected = process.env.CONVEX_SESSION_SECRET;
-  if (!expected || provided !== expected) {
-    throw new Error("Unauthorized");
-  }
+  assertServerWriter(provided);
 }
 
 export function transitionOfficerInvitation(
