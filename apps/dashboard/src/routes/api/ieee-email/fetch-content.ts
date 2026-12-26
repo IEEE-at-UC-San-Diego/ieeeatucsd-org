@@ -87,8 +87,6 @@ async function handle({ request }: { request: Request }) {
 			try {
 				// First fetch the message structure to understand the parts
 				const messageStructure = await client.fetchOne(uid, {
-					envelope: true,
-					flags: true,
 					bodyStructure: true,
 				});
 
@@ -97,7 +95,6 @@ async function handle({ request }: { request: Request }) {
 				}
 
 				// Analyze body structure to determine which parts to fetch
-				const partsToFetch: string[] = ["HEADER"];
 				let textPartId = "";
 				let htmlPartId = "";
 
@@ -140,19 +137,14 @@ async function handle({ request }: { request: Request }) {
 					analyzeStructure(messageStructure.bodyStructure);
 				}
 
-				// Add the identified parts to fetch
-				if (textPartId) partsToFetch.push(textPartId);
-				if (htmlPartId) partsToFetch.push(htmlPartId);
+				const identifiedParts = [textPartId, htmlPartId].filter(Boolean);
+				const fallbackParts = ["TEXT", "1", "2", "1.1", "1.2"];
 
-				// Also try common fallbacks
-				partsToFetch.push("TEXT", "1", "2", "1.1", "1.2");
-
-				// Now fetch the message with the identified parts
+				// Request each section once, with identified parts first.
 				const message = await client.fetchOne(uid, {
 					envelope: true,
-					flags: true,
 					bodyStructure: true,
-					bodyParts: partsToFetch,
+					bodyParts: [...new Set([...identifiedParts, ...fallbackParts])],
 				});
 
 				if (message) {
@@ -222,7 +214,6 @@ async function handle({ request }: { request: Request }) {
 
 						// Fallback logic if we didn't get content from identified parts
 						if (!htmlContent && !textContent) {
-							const fallbackParts = ["TEXT", "1", "2", "1.1", "1.2"];
 							for (const partId of fallbackParts) {
 								if (bodyParts.has(partId)) {
 									try {
