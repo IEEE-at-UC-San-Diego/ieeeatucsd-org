@@ -84,7 +84,7 @@ async function handle({ request }: { request: Request }) {
 						envelope: true,
 						flags: true,
 						bodyStructure: true,
-						bodyParts: ["1", "TEXT", "HEADER"],
+						bodyParts: ["1", "TEXT"],
 					})) {
 						try {
 							let preview = "";
