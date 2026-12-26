@@ -2,6 +2,9 @@
 import about4 from "../../images/about4.webp";
 import { Image } from "astro:assets";
 import SectionHeading from "../core/SectionHeading.astro";
+
+// The 4:5 crop can use the full height of the landscape photo.
+const cropWidth = Math.floor((about4.height * 4) / 5);
 ---
 
 <section class="page-section" aria-labelledby="about-heading">
@@ -11,6 +14,11 @@ import SectionHeading from "../core/SectionHeading.astro";
         <Image
           src={about4}
           alt="IEEE at UC San Diego members working together"
+          width={960}
+          height={1200}
+          fit="cover"
+          widths={[360, 480, 576, 720, 960, 1152, 1440, 1920, 2304, cropWidth]}
+          sizes="(min-width: 1024px) min(38vw, 36rem), 92vw"
           class="aspect-[4/5] w-full rounded-[1.75rem] object-cover"
         />
       </div>

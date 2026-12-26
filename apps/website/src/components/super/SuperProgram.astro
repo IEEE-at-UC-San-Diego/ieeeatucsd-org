@@ -3,6 +3,9 @@ import { Image } from "astro:assets";
 import { resolveImage } from "../../lib/images";
 const { title, abbr, description, image, projects } = Astro.props;
 const resolvedImage = resolveImage(image);
+
+// Even at 4x, the stacked layout fits within the narrowest photo's 3024px width.
+const widths = [240, 320, 384, 448, 576, 720, 896, 1152, 1440, 2160, 3024];
 ---
 
 <div
@@ -14,6 +17,11 @@ const resolvedImage = resolveImage(image);
       <Image
         src={resolvedImage}
         alt={title}
+        width={720}
+        height={540}
+        fit="cover"
+        widths={widths}
+        sizes="(min-width: 768px) min(calc(100vw / 3 - 3rem), 28rem), 92vw"
         class="aspect-[4/3] w-full object-cover"
       />
     </div>
