@@ -14,20 +14,38 @@ export const assertAdminCaller = internalQuery({
 export const getPublishedEventsForSync = internalQuery({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db
+    const events = await ctx.db
       .query("events")
       .withIndex("by_published", (q) => q.eq("published", true))
       .collect();
+
+    return events.map((event) => ({
+      _id: event._id,
+      eventName: event.eventName,
+      eventDescription: event.eventDescription,
+      location: event.location,
+      startDate: event.startDate,
+      endDate: event.endDate,
+    }));
   },
 });
 
 export const getInternalEventsForSync = internalQuery({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db
+    const events = await ctx.db
       .query("internalEvents")
       .withIndex("by_startDate")
       .collect();
+
+    return events.map((event) => ({
+      _id: event._id,
+      name: event.name,
+      description: event.description,
+      location: event.location,
+      startDate: event.startDate,
+      endDate: event.endDate,
+    }));
   },
 });
 
