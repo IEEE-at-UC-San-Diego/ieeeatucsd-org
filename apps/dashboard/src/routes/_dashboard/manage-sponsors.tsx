@@ -2,7 +2,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
@@ -64,10 +64,20 @@ function ManageSponsorsPage() {
 		api.sponsorDomains.list,
 		logtoId ? { logtoId } : "skip",
 	);
-	const stats = useAuthedQuery(
-		api.sponsorDomains.getStats,
-		logtoId ? { logtoId } : "skip",
-	);
+	const stats = useMemo(() => {
+		const counts = {
+			totalSponsors: domains?.length ?? 0,
+			goldSponsors: 0,
+			silverSponsors: 0,
+			bronzeSponsors: 0,
+		};
+		for (const { sponsorTier } of domains ?? []) {
+			if (sponsorTier === "Gold") counts.goldSponsors++;
+			else if (sponsorTier === "Silver") counts.silverSponsors++;
+			else if (sponsorTier === "Bronze") counts.bronzeSponsors++;
+		}
+		return counts;
+	}, [domains]);
 	const createDomain = useAuthedMutation(api.sponsorDomains.create);
 	const updateDomain = useAuthedMutation(api.sponsorDomains.update);
 	const removeDomain = useAuthedMutation(api.sponsorDomains.remove);
@@ -219,19 +229,7 @@ function ManageSponsorsPage() {
 				}
 			/>
 
-			{stats ? (
-				<SponsorStatsCards stats={stats} />
-			) : (
-				<SponsorStatsCards
-					loading
-					stats={{
-						totalSponsors: 0,
-						goldSponsors: 0,
-						silverSponsors: 0,
-						bronzeSponsors: 0,
-					}}
-				/>
-			)}
+			<SponsorStatsCards stats={stats} loading={!domains} />
 
 			<section className="space-y-3">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
