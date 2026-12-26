@@ -1,16 +1,13 @@
 ---
-import FirestoreEventList from "./FirestoreEventList.jsx";
+import EventsGrid from "./EventsGrid";
 import SectionHeading from "../core/SectionHeading.astro";
 
-const { events = [] } = Astro.props;
+const { events = [], publicCalendarId = "" } = Astro.props;
 ---
 
-<section class="lg:sticky lg:top-20" aria-labelledby="upcoming-heading">
+<EventsGrid client:load events={events} publicCalendarId={publicCalendarId}>
   <SectionHeading id="upcoming-heading" title="Upcoming events">
     Workshops, socials, and project meetings. Subscribe on the calendar below
     for the full list.
   </SectionHeading>
-  <div class="mt-8">
-    <FirestoreEventList client:load events={events} />
-  </div>
-</section>
+</EventsGrid>

@@ -51,7 +51,7 @@ export async function fetchPublishedEventsFromConvex(): Promise<
     });
     if (!Array.isArray(events)) return [];
 
-    // Keep the legacy response's extra fields out of both hydrated islands.
+    // Keep the legacy response's extra fields out of the hydrated event props.
     return events
       .filter((event) => event && typeof event === "object")
       .map((event) => ({
