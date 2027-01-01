@@ -804,6 +804,11 @@ describe("payment proof drop", () => {
 				submittedByName: "Ada",
 				totalAmount: 42,
 				receipts: [],
+				paymentOfficer: {
+					officerId: "user_1",
+					officerName: "Ada Lovelace",
+					since: 1,
+				},
 			},
 		];
 		Object.assign(ManageRoute, {

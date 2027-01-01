@@ -36,3 +36,26 @@ export function assertReimbursementDeletable(status: ReimbursementStatus) {
     throw new Error("Cannot delete a paid reimbursement");
   }
 }
+
+export const PAYMENT_STARTED = "payment_started";
+export const PAYMENT_TAKEN_OVER = "payment_taken_over";
+
+export type PaymentOfficer = { officerId: string; since: number };
+
+const PAYMENT_OFFICER_ACTIONS: Record<ReimbursementStatus, string[]> = {
+  submitted: [],
+  declined: [],
+  approved: [PAYMENT_STARTED, PAYMENT_TAKEN_OVER],
+  paid: ["payment_details_added", "status_changed_to_paid"],
+};
+
+export function findPaymentOfficer(reimbursement: {
+  status: ReimbursementStatus;
+  auditLogs?: { action: string; createdBy: string; timestamp: number }[];
+}): PaymentOfficer | undefined {
+  const actions = PAYMENT_OFFICER_ACTIONS[reimbursement.status];
+  const entry = reimbursement.auditLogs
+    ?.filter((log) => actions.includes(log.action))
+    .at(-1);
+  return entry && { officerId: entry.createdBy, since: entry.timestamp };
+}

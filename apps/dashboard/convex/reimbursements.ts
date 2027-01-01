@@ -1,14 +1,45 @@
-import { mutation, query } from "./_generated/server";
-import { v } from "convex/values";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { ConvexError, v } from "convex/values";
 import {
   requireCurrentUser,
   requireAdminAccess,
 } from "./permissions";
 import {
+  PAYMENT_STARTED,
+  PAYMENT_TAKEN_OVER,
   assertReimbursementDeletable,
+  findPaymentOfficer,
   transitionReimbursementPayment,
   transitionReimbursementStatus,
 } from "./reimbursementTransition";
+
+async function getPaymentOfficer(
+  ctx: QueryCtx,
+  reimbursement: Doc<"reimbursements">,
+) {
+  const payment = findPaymentOfficer(reimbursement);
+  if (!payment) return undefined;
+  const officer = await ctx.db
+    .query("users")
+    .withIndex("by_logtoId", (q) => q.eq("logtoId", payment.officerId))
+    .first();
+  return { ...payment, officerName: officer?.name || "Another officer" };
+}
+
+function paymentRefusal(
+  status: Doc<"reimbursements">["status"],
+  officerName: string | undefined,
+) {
+  if (status !== "paid") {
+    return new ConvexError(`${officerName} is already paying this request.`);
+  }
+  return new ConvexError(
+    officerName
+      ? `This request is already paid. ${officerName} recorded the payment.`
+      : "This request is already paid.",
+  );
+}
 
 export const listMine = query({
   args: { logtoId: v.string(), authToken: v.string() },
@@ -41,6 +72,7 @@ export const listAll = query({
           submittedByName: userInfo?.name || reimbursement.submittedBy,
           submittedByZelle: userInfo?.zelleInformation,
           submittedByEmail: userInfo?.email,
+          paymentOfficer: await getPaymentOfficer(ctx, reimbursement),
         };
       })
     );
@@ -159,6 +191,49 @@ export const updateStatus = mutation({
   },
 });
 
+export const startPayment = mutation({
+  args: {
+    logtoId: v.string(),
+    authToken: v.string(),
+    id: v.id("reimbursements"),
+    takeOverFrom: v.optional(
+      v.object({ officerId: v.string(), since: v.number() }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminAccess(ctx, args.logtoId, args.authToken);
+    const adminId = admin.logtoId ?? admin.authUserId ?? "";
+    const reimbursement = await ctx.db.get(args.id);
+    if (!reimbursement) throw new Error("Reimbursement not found");
+
+    const holder = await getPaymentOfficer(ctx, reimbursement);
+    if (reimbursement.status === "paid") {
+      throw paymentRefusal("paid", holder?.officerName);
+    }
+    transitionReimbursementPayment(reimbursement.status);
+    if (holder?.officerId === adminId) return args.id;
+
+    const takesOver =
+      holder?.officerId === args.takeOverFrom?.officerId &&
+      holder?.since === args.takeOverFrom?.since;
+    if (holder && !takesOver) {
+      throw paymentRefusal(reimbursement.status, holder.officerName);
+    }
+
+    await ctx.db.patch(args.id, {
+      auditLogs: [
+        ...(reimbursement.auditLogs ?? []),
+        {
+          action: holder ? PAYMENT_TAKEN_OVER : PAYMENT_STARTED,
+          createdBy: adminId,
+          timestamp: Date.now(),
+        },
+      ],
+    });
+    return args.id;
+  },
+});
+
 export const updatePaymentDetails = mutation({
   args: {
     logtoId: v.string(),
@@ -177,6 +252,14 @@ export const updatePaymentDetails = mutation({
     const adminId = admin.logtoId ?? admin.authUserId ?? "";
     const reimbursement = await ctx.db.get(args.id);
     if (!reimbursement) throw new Error("Reimbursement not found");
+
+    const holder = await getPaymentOfficer(ctx, reimbursement);
+    if (
+      reimbursement.status === "paid" ||
+      (holder && holder.officerId !== adminId)
+    ) {
+      throw paymentRefusal(reimbursement.status, holder?.officerName);
+    }
     transitionReimbursementPayment(reimbursement.status);
 
     const auditLogs = reimbursement.auditLogs || [];
