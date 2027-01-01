@@ -21,11 +21,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatCurrencyUSD } from "@/lib/formatters";
 import type { Invoice, InvoiceItem } from "../types";
 import {
-	invoiceFromUpload,
 	invoiceUploadErrorMessage,
 	isInvoiceUploadBusy,
 } from "./invoiceUploadState";
-import { useInvoiceUpload } from "./useInvoiceUpload";
+import type { InvoiceUpload } from "./useInvoiceUpload";
 
 interface FundingSectionProps {
 	data: {
@@ -33,8 +32,12 @@ interface FundingSectionProps {
 		asFundingRequired: boolean;
 		invoices: Invoice[];
 	};
-	onChange: (data: Partial<FundingSectionProps["data"]>) => void;
-	generateUploadUrl?: () => Promise<string>;
+	onChange: (
+		data: Partial<Omit<FundingSectionProps["data"], "invoices">>,
+	) => void;
+	/** Takes an updater because an upload can add an invoice at any time. */
+	onInvoicesChange: (update: (invoices: Invoice[]) => Invoice[]) => void;
+	upload: Pick<InvoiceUpload, "phase" | "selectFile">;
 	aiEnabled?: boolean;
 }
 
@@ -45,7 +48,8 @@ export function shouldParseInvoiceWithAI(aiEnabled: boolean) {
 export function FundingSection({
 	data,
 	onChange,
-	generateUploadUrl,
+	onInvoicesChange,
+	upload: { phase, selectFile },
 	aiEnabled = true,
 }: FundingSectionProps) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,18 +60,6 @@ export function FundingSection({
 	const confirm = useConfirm();
 	const fundingQuestionId = useId();
 	const formId = useId();
-	const { phase, selectFile } = useInvoiceUpload({
-		generateUploadUrl,
-		parseWithAI: shouldParseInvoiceWithAI(aiEnabled),
-		onFinished: ({ storageId, parsed }) => {
-			const newInvoice = invoiceFromUpload(
-				crypto.randomUUID(),
-				storageId,
-				parsed,
-			);
-			onChange({ invoices: [...data.invoices, newInvoice] });
-		},
-	});
 	const isUploading = isInvoiceUploadBusy(phase);
 	const uploadError = invoiceUploadErrorMessage(phase);
 
@@ -106,7 +98,7 @@ export function FundingSection({
 			amount: 0,
 			description: "",
 		};
-		onChange({ invoices: [...data.invoices, newInvoice] });
+		onInvoicesChange((invoices) => [...invoices, newInvoice]);
 	};
 
 	const addLineItem = (invoiceId: string) => {
@@ -172,15 +164,13 @@ export function FundingSection({
 			}))
 		)
 			return;
-		onChange({ invoices: data.invoices.filter((inv) => inv._id !== id) });
+		onInvoicesChange((invoices) => invoices.filter((inv) => inv._id !== id));
 	};
 
 	const updateInvoice = (id: string, updates: Partial<Invoice>) => {
-		onChange({
-			invoices: data.invoices.map((inv) =>
-				inv._id === id ? { ...inv, ...updates } : inv,
-			),
-		});
+		onInvoicesChange((invoices) =>
+			invoices.map((inv) => (inv._id === id ? { ...inv, ...updates } : inv)),
+		);
 	};
 
 	const recalcInvoiceTotal = (

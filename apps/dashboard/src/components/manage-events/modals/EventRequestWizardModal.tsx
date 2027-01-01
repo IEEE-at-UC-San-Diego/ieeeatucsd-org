@@ -19,18 +19,25 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuthedMutation } from "@/hooks/useAuthedConvex";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useWizard } from "@/hooks/useWizard";
-import {
-	contentTypeForUpload,
-	ROOM_BOOKING_UPLOAD_TYPES,
-} from "@/lib/uploadContentType";
 import { EventRequestMapping } from "../EventRequestMapping";
-import type { EventFormData, EventRequest } from "../types";
+import type { EventFormData, EventRequest, Invoice } from "../types";
 import { BasicInfoSection } from "../wizard/BasicInfoSection";
 import { DisclaimerSection } from "../wizard/DisclaimerSection";
 import { EventReviewSection } from "../wizard/EventReviewSection";
-import { FundingSection } from "../wizard/FundingSection";
+import {
+	FundingSection,
+	shouldParseInvoiceWithAI,
+} from "../wizard/FundingSection";
+import { invoiceFromUpload } from "../wizard/invoiceUploadState";
 import { LogisticsSection } from "../wizard/LogisticsSection";
 import { MarketingSection } from "../wizard/MarketingSection";
+import { useInvoiceUpload } from "../wizard/useInvoiceUpload";
+import { useRoomBookingUpload } from "../wizard/useRoomBookingUpload";
+import {
+	failedUploadMessages,
+	isUploadRunning,
+	submitWaitMessage,
+} from "./attachmentNotices";
 import {
 	canProceedFromStep,
 	canSaveEventRequest,
@@ -87,6 +94,42 @@ export function EventRequestWizardModal({
 	const submissionSucceeded = phase.kind === "succeeded";
 	const submitError = wizard.errorMessage;
 
+	const updateFormData = (data: Partial<EventFormData>) => {
+		setFormData((prev) => ({ ...prev, ...data }));
+	};
+	const updateInvoices = (update: (invoices: Invoice[]) => Invoice[]) => {
+		setFormData((prev) => ({ ...prev, invoices: update(prev.invoices) }));
+	};
+	const updateRoomBookingFiles = (update: (files: string[]) => string[]) => {
+		setFormData((prev) => ({
+			...prev,
+			roomBookingFiles: update(prev.roomBookingFiles),
+		}));
+	};
+
+	// The steps unmount as the officer moves around, so the form owns uploads.
+	const requestUploadUrl = () => generateUploadUrl({});
+	const invoiceUpload = useInvoiceUpload({
+		generateUploadUrl: requestUploadUrl,
+		parseWithAI: shouldParseInvoiceWithAI(aiEnabled),
+		onFinished: ({ storageId, parsed }) => {
+			const invoice = invoiceFromUpload(crypto.randomUUID(), storageId, parsed);
+			updateInvoices((invoices) => [...invoices, invoice]);
+		},
+	});
+	const roomBookingUpload = useRoomBookingUpload({
+		generateUploadUrl: requestUploadUrl,
+		onUploaded: (storageIds) =>
+			updateRoomBookingFiles((files) => [...files, ...storageIds]),
+	});
+	const { reset: resetInvoiceUpload } = invoiceUpload;
+	const { reset: resetRoomBookingUpload } = roomBookingUpload;
+	const uploads = {
+		invoice: invoiceUpload.phase,
+		roomBooking: roomBookingUpload.phase,
+	};
+	const isUploading = isUploadRunning(uploads);
+
 	const resetState = useCallback(
 		(data?: Partial<EventRequest>) => {
 			window.clearTimeout(closeTimerRef.current);
@@ -96,8 +139,10 @@ export function EventRequestWizardModal({
 			setDisclaimerAccepted(!!data);
 			setShowDiscardDialog(false);
 			resetWizard(data ? 2 : 1);
+			resetInvoiceUpload();
+			resetRoomBookingUpload();
 		},
-		[resetWizard],
+		[resetWizard, resetInvoiceUpload, resetRoomBookingUpload],
 	);
 
 	// Sync form data when initialData changes (e.g., opening edit for a different event)
@@ -106,10 +151,6 @@ export function EventRequestWizardModal({
 	}, [isOpen, initialData, resetState]);
 
 	const progress = ((currentStep - 1) / (steps.length - 1)) * 100;
-
-	const updateFormData = (data: Partial<EventFormData>) => {
-		setFormData((prev) => ({ ...prev, ...data }));
-	};
 
 	const canProceed = canProceedFromStep(currentStep, wizardInput);
 	const canSave = canSaveEventRequest(formData);
@@ -120,6 +161,7 @@ export function EventRequestWizardModal({
 	};
 
 	const isDirty =
+		isUploading ||
 		JSON.stringify(formData) !== initialSnapshotRef.current ||
 		(!isEditing && disclaimerAccepted);
 
@@ -135,7 +177,7 @@ export function EventRequestWizardModal({
 	};
 
 	const handleSubmit = async () => {
-		if (!wizard.startSubmit()) return;
+		if (isUploading || !wizard.startSubmit()) return;
 		try {
 			await onSubmit(formData);
 			wizard.submitSucceeded();
@@ -165,6 +207,9 @@ export function EventRequestWizardModal({
 	};
 
 	const blockedMessage = getBlockedMessage(currentStep, wizardInput, !!onSave);
+
+	const uploadFailures = failedUploadMessages(currentStep, uploads);
+	const waitMessage = submitWaitMessage(currentStep, uploads);
 
 	const renderStepContent = () => {
 		switch (currentStep) {
@@ -197,35 +242,8 @@ export function EventRequestWizardModal({
 							foodDrinksBeingServed: formData.foodDrinksBeingServed,
 						}}
 						onChange={(data) => updateFormData(data)}
-						onUploadRoomBooking={async (files) => {
-							const urls: string[] = [];
-							for (const file of files) {
-								try {
-									const uploadUrl = await generateUploadUrl({});
-									const res = await fetch(uploadUrl, {
-										method: "POST",
-										headers: {
-											"Content-Type": contentTypeForUpload(
-												file,
-												ROOM_BOOKING_UPLOAD_TYPES,
-											),
-										},
-										body: file,
-									});
-									if (res.ok) {
-										const { storageId } = await res.json();
-										urls.push(storageId);
-									}
-								} catch (err) {
-									console.error("Failed to upload room booking file:", err);
-								}
-							}
-							if (urls.length > 0) {
-								updateFormData({
-									roomBookingFiles: [...formData.roomBookingFiles, ...urls],
-								});
-							}
-						}}
+						onRoomBookingFilesChange={updateRoomBookingFiles}
+						upload={roomBookingUpload}
 					/>
 				);
 			case 4:
@@ -258,9 +276,8 @@ export function EventRequestWizardModal({
 							invoices: formData.invoices,
 						}}
 						onChange={(data) => updateFormData(data)}
-						generateUploadUrl={async () => {
-							return await generateUploadUrl({});
-						}}
+						onInvoicesChange={updateInvoices}
+						upload={invoiceUpload}
 						aiEnabled={aiEnabled}
 					/>
 				);
@@ -274,81 +291,97 @@ export function EventRequestWizardModal({
 	};
 
 	const footer = submissionSucceeded ? undefined : (
-		<div className="flex w-full items-center justify-between gap-2">
-			<div>
-				{currentStep > 1 && (
+		<div className="w-full space-y-2">
+			{uploadFailures.length > 0 && (
+				<div role="alert" className="space-y-1 text-xs text-tone-danger">
+					{uploadFailures.map((message) => (
+						<p key={message}>{message}</p>
+					))}
+				</div>
+			)}
+			{waitMessage && (
+				<output className="block text-xs text-muted-foreground">
+					{waitMessage}
+				</output>
+			)}
+			<div className="flex w-full items-center justify-between gap-2">
+				<div>
+					{currentStep > 1 && (
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 sm:h-9"
+							onClick={wizard.back}
+							disabled={!wizard.isEditable}
+						>
+							Back
+						</Button>
+					)}
+				</div>
+				<div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+					{(blockedMessage || submitError) && (
+						<p
+							className={`mr-auto text-xs ${submitError ? "block text-destructive" : "hidden text-muted-foreground sm:block"}`}
+							role={submitError ? "alert" : "status"}
+							aria-live="polite"
+						>
+							{submitError || blockedMessage}
+						</p>
+					)}
 					<Button
 						type="button"
 						variant="outline"
 						className="h-11 sm:h-9"
-						onClick={wizard.back}
-						disabled={!wizard.isEditable}
+						onClick={requestClose}
+						disabled={wizard.isPending}
 					>
-						Back
+						Cancel
 					</Button>
-				)}
-			</div>
-			<div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-				{(blockedMessage || submitError) && (
-					<p
-						className={`mr-auto text-xs ${submitError ? "block text-destructive" : "hidden text-muted-foreground sm:block"}`}
-						role={submitError ? "alert" : "status"}
-						aria-live="polite"
-					>
-						{submitError || blockedMessage}
-					</p>
-				)}
-				<Button
-					type="button"
-					variant="outline"
-					className="h-11 sm:h-9"
-					onClick={requestClose}
-					disabled={wizard.isPending}
-				>
-					Cancel
-				</Button>
-				{onSave && currentStep >= 2 && (
-					<Button
-						type="button"
-						variant="outline"
-						className="h-11 sm:h-9"
-						onClick={handleSave}
-						disabled={!wizard.isEditable || !canSave}
-					>
-						{isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-						{isSaving ? "Saving…" : "Save"}
-					</Button>
-				)}
-				{currentStep < steps.length ? (
-					<Button
-						type="button"
-						className="h-11 sm:h-9"
-						onClick={() => wizard.next()}
-						disabled={!canProceed || !wizard.isEditable}
-					>
-						Next
-					</Button>
-				) : (
-					<Button
-						type="button"
-						className="h-11 sm:h-9"
-						onClick={handleSubmit}
-						disabled={!wizard.isEditable}
-					>
-						{isSubmitting ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
-						) : (
-							<CheckCircle className="h-4 w-4" />
-						)}
-						{isSubmitting
-							? "Submitting…"
-							: isConvertingDraft
-								? "Submit Request"
-								: isEditing
-									? "Update Request"
-									: "Submit Request"}
-					</Button>
-				)}
+					{onSave && currentStep >= 2 && (
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 sm:h-9"
+							onClick={handleSave}
+							disabled={!wizard.isEditable || !canSave}
+						>
+							{isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+							{isSaving ? "Saving…" : "Save"}
+						</Button>
+					)}
+					{currentStep < steps.length ? (
+						<Button
+							type="button"
+							className="h-11 sm:h-9"
+							onClick={() => wizard.next()}
+							disabled={!canProceed || !wizard.isEditable}
+						>
+							Next
+						</Button>
+					) : (
+						<Button
+							type="button"
+							className="h-11 sm:h-9"
+							onClick={handleSubmit}
+							disabled={!wizard.isEditable || isUploading}
+						>
+							{isSubmitting || isUploading ? (
+								<Loader2 className="h-4 w-4 animate-spin" />
+							) : (
+								<CheckCircle className="h-4 w-4" />
+							)}
+							{isSubmitting
+								? "Submitting…"
+								: isUploading
+									? "Uploading…"
+									: isConvertingDraft
+										? "Submit Request"
+										: isEditing
+											? "Update Request"
+											: "Submit Request"}
+						</Button>
+					)}
+				</div>
 			</div>
 		</div>
 	);

@@ -1,6 +1,6 @@
 import { EventPoints } from "@convex/eventPoints";
 import { AlertTriangle, FileText, Upload, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +19,7 @@ import {
 	parseFlexibleDate,
 	parseFlexibleTime,
 } from "../utils/parseTime";
+import type { RoomBookingUpload } from "./useRoomBookingUpload";
 
 interface LogisticsSectionProps {
 	data: {
@@ -32,14 +33,19 @@ interface LogisticsSectionProps {
 		roomBookingFiles: string[];
 		foodDrinksBeingServed: boolean;
 	};
-	onChange: (data: Partial<LogisticsSectionProps["data"]>) => void;
-	onUploadRoomBooking?: (files: File[]) => void;
+	onChange: (
+		data: Partial<Omit<LogisticsSectionProps["data"], "roomBookingFiles">>,
+	) => void;
+	/** Takes an updater because an upload can add files at any time. */
+	onRoomBookingFilesChange: (update: (files: string[]) => string[]) => void;
+	upload: Pick<RoomBookingUpload, "phase" | "uploadFiles">;
 }
 
 export function LogisticsSection({
 	data,
 	onChange,
-	onUploadRoomBooking,
+	onRoomBookingFilesChange,
+	upload: { phase, uploadFiles },
 }: LogisticsSectionProps) {
 	const [dateText, setDateText] = useState(formatDateShort(data.startDate));
 	const [startTimeText, setStartTimeText] = useState(
@@ -52,8 +58,7 @@ export function LogisticsSection({
 	const confirm = useConfirm();
 	const foodQuestionId = useId();
 	const formId = useId();
-	const roomLock = useRef(false);
-	const [roomUploadPending, setRoomUploadPending] = useState(false);
+	const roomUploadPending = phase.status === "uploading";
 	const [roomPickerMessage, setRoomPickerMessage] = useState<string | null>(
 		null,
 	);
@@ -112,7 +117,7 @@ export function LogisticsSection({
 	};
 
 	const onRoomFiles = (list: FileList | null) => {
-		if (roomLock.current || !onUploadRoomBooking) return;
+		if (roomUploadPending) return;
 		const decision = filesForPicker(list, {
 			accept: ".pdf,.jpg,.jpeg,.png,.doc,.docx",
 			multiple: true,
@@ -120,17 +125,10 @@ export function LogisticsSection({
 		});
 		setRoomPickerMessage(decision.message);
 		if (decision.files.length === 0) return;
-		roomLock.current = true;
-		setRoomUploadPending(true);
-		void Promise.resolve()
-			.then(() => onUploadRoomBooking(decision.files))
-			.finally(() => {
-				roomLock.current = false;
-				setRoomUploadPending(false);
-			});
+		void uploadFiles(decision.files);
 	};
 
-	const removeRoomBookingFile = async (index: number) => {
+	const removeRoomBookingFile = async (file: string) => {
 		if (
 			!(await confirm({
 				title: "Remove File?",
@@ -140,8 +138,7 @@ export function LogisticsSection({
 			}))
 		)
 			return;
-		const updated = data.roomBookingFiles.filter((_, i) => i !== index);
-		onChange({ roomBookingFiles: updated });
+		onRoomBookingFilesChange((files) => files.filter((f) => f !== file));
 	};
 
 	return (
@@ -328,7 +325,7 @@ export function LogisticsSection({
 													variant="ghost"
 													size="sm"
 													className="h-7 w-7 p-0"
-													onClick={() => removeRoomBookingFile(idx)}
+													onClick={() => removeRoomBookingFile(file)}
 													aria-label={`Remove ${fileName}`}
 												>
 													<X className="h-3.5 w-3.5" />
@@ -373,6 +370,14 @@ export function LogisticsSection({
 									className="block text-xs text-tone-warning"
 								>
 									{roomPickerMessage}
+								</output>
+							)}
+							{phase.status === "failed" && (
+								<output
+									aria-live="polite"
+									className="block text-xs text-tone-danger"
+								>
+									{phase.message}
 								</output>
 							)}
 							{roomUploadPending && (

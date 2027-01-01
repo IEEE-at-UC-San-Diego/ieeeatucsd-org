@@ -1,9 +1,6 @@
-import { useLayoutEffect, useReducer, useRef } from "react";
+import { useCallback, useLayoutEffect, useReducer, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import {
-	contentTypeForUpload,
-	INVOICE_UPLOAD_TYPES,
-} from "@/lib/uploadContentType";
+import { INVOICE_UPLOAD_TYPES } from "@/lib/uploadContentType";
 import { invoiceScanFailureMessage } from "./invoice-scan-error";
 import {
 	type InvoiceParseOutcome,
@@ -13,6 +10,7 @@ import {
 	type ParsedInvoiceData,
 	validateInvoiceFile,
 } from "./invoiceUploadState";
+import { uploadToStorage } from "./uploadToStorage";
 
 const UPLOAD_FAILED_MESSAGE =
 	"Failed to upload file. Check your connection and try again.";
@@ -39,28 +37,6 @@ function readFileAsDataUrl(file: File) {
 		reader.onerror = () => reject(reader.error);
 		reader.readAsDataURL(file);
 	});
-}
-
-async function uploadInvoiceFile(
-	generateUploadUrl: () => Promise<string>,
-	file: File,
-): Promise<string> {
-	const uploadUrl = await generateUploadUrl();
-	const response = await fetch(uploadUrl, {
-		method: "POST",
-		headers: {
-			"Content-Type": contentTypeForUpload(file, INVOICE_UPLOAD_TYPES),
-		},
-		body: file,
-	});
-	if (!response.ok) {
-		throw new Error("Upload failed");
-	}
-	const { storageId } = await response.json();
-	if (typeof storageId !== "string") {
-		throw new Error("Upload returned no storage ID");
-	}
-	return storageId;
 }
 
 async function parseInvoiceFile(
@@ -117,7 +93,11 @@ export function useInvoiceUpload({
 		if (generateUploadUrl) {
 			dispatch({ type: "start", requestId, stage: "upload" });
 			try {
-				storageId = await uploadInvoiceFile(generateUploadUrl, file);
+				storageId = await uploadToStorage(
+					generateUploadUrl,
+					file,
+					INVOICE_UPLOAD_TYPES,
+				);
 			} catch {
 				dispatch({
 					type: "fail",
@@ -165,5 +145,13 @@ export function useInvoiceUpload({
 
 	const dismiss = () => dispatch({ type: "dismiss" });
 
-	return { phase: state.phase, selectFile, dismiss };
+	/** Forgets the upload, so a result that is still on its way is dropped. */
+	const reset = useCallback(() => {
+		latestRequestId.current += 1;
+		dispatch({ type: "reset" });
+	}, []);
+
+	return { phase: state.phase, selectFile, dismiss, reset };
 }
+
+export type InvoiceUpload = ReturnType<typeof useInvoiceUpload>;

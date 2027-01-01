@@ -1,19 +1,33 @@
 {
   "spec": "RequestAttachments.tla",
-  "findings": {
-    "SubmittedRequestHasEveryUpload": "Harm: the request is submitted without an invoice or room booking the officer attached, and nobody is told.",
-    "ListedItemsStay": "Harm: an invoice the officer entered disappears from the request with no message.",
-    "RemovedItemsStayRemoved": "Harm: a room booking file or invoice the officer removed comes back and is submitted.",
-    "FilesStayInTheirRequest": "Harm: an invoice or room booking from one event is filed under another, in place of that event's own.",
-    "FailedUploadIsShown": "Harm: the officer believes a file is attached when its upload failed."
-  },
-  "repaired": {
-    "WaitForUploads": "TRUE",
-    "AddToCurrentList": "TRUE",
-    "DropResultsOfOtherRequests": "TRUE",
-    "ShowEveryFailure": "TRUE"
-  },
+  "findings": {},
+  "repaired": {},
   "broken": [
+    {
+      "name": "Submit does not wait for a running upload",
+      "set": { "WaitForUploads": "FALSE" },
+      "fails": "SubmittedRequestHasEveryUpload"
+    },
+    {
+      "name": "Remove writes the list from before its dialog",
+      "set": { "AddToCurrentList": "FALSE" },
+      "fails": "ListedItemsStay"
+    },
+    {
+      "name": "an upload adds to the list from when it started",
+      "set": { "AddToCurrentList": "FALSE" },
+      "fails": "RemovedItemsStayRemoved"
+    },
+    {
+      "name": "a late upload lands in the request that is open",
+      "set": { "DropResultsOfOtherRequests": "FALSE" },
+      "fails": "FilesStayInTheirRequest"
+    },
+    {
+      "name": "only the upload's own step shows a failure",
+      "set": { "ShowEveryFailure": "FALSE" },
+      "fails": "FailedUploadIsShown"
+    },
     {
       "name": "a second upload can start while the first one runs",
       "set": { "AllowSecondUpload": "TRUE" },

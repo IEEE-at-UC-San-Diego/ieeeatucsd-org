@@ -93,12 +93,17 @@ function storedFiles(kind: Kind, event: string) {
   );
 }
 
+const submitButton = () =>
+  screen.queryByRole<HTMLButtonElement>("button", { name: /^(Update Request|Uploading…)$/ });
+
 const removeButtons = () => screen.getAllByRole("button", { name: /^Remove / });
 
 describe("the real upload sections take the model's steps", () => {
   it.each(KINDS)("%s: one upload at a time, listed when it finishes", async (kind) => {
     await openSection(kind);
     await startUpload(kind, "a");
+    await click("Next");
+    await click("Back");
     expect(picker(kind).disabled).toBe(true);
     await startUpload(kind, "b");
     await finishUpload(kind, "a");
@@ -139,19 +144,19 @@ describe("the real upload sections take the model's steps", () => {
   });
 });
 
-describe("known findings on the real code", () => {
-  it.each(KINDS)(
-    "SubmittedRequestHasEveryUpload: %s still uploading at Submit is left out",
-    async (kind) => {
-      await openSection(kind);
-      await startUpload(kind, "a");
-      expect(await submit(kind)).toEqual([]);
-      await finishUpload(kind, "a");
-      expect(storedFiles(kind, "First")).toEqual([]);
-    },
-  );
+describe("the real upload sections keep every file where it belongs", () => {
+  it.each(KINDS)("SubmittedRequestHasEveryUpload: %s holds Submit until it finishes", async (kind) => {
+    await openSection(kind);
+    await startUpload(kind, "a");
+    while (!submitButton()) await click("Next");
+    expect(submitButton()?.disabled).toBe(true);
+    expect(screen.getByText(/You can submit when/)).toBeTruthy();
+    await finishUpload(kind, "a");
+    expect(submitButton()?.disabled).toBe(false);
+    expect(await submit(kind)).toEqual(["a"]);
+  });
 
-  it.each(KINDS)("ListedItemsStay: %s is lost to an open Remove dialog", async (kind) => {
+  it.each(KINDS)("ListedItemsStay: %s survives an open Remove dialog", async (kind) => {
     await openSection(kind);
     await startUpload(kind, "a");
     await finishUpload(kind, "a");
@@ -159,66 +164,52 @@ describe("known findings on the real code", () => {
     await act(async () => fireEvent.click(removeButtons()[0]));
     await finishUpload(kind, "b");
     await act(async () => fireEvent.click(removeButtons()[0]));
-    expect(await submit(kind)).toEqual([]);
+    expect(await submit(kind)).toEqual(["b"]);
   });
 
-  it("ListedItemsStay: an invoice is lost to an upload from an earlier visit", async () => {
-    await openSection("invoice");
-    await startUpload("invoice", "a");
+  it.each(KINDS)("RemovedItemsStayRemoved: %s stays out when an upload finishes", async (kind) => {
+    await openSection(kind);
+    await startUpload(kind, "a");
+    await finishUpload(kind, "a");
+    await startUpload(kind, "b");
     await click("Next");
     await click("Back");
-    await startUpload("invoice", "b");
-    const [first, second] = [await take("/upload"), await take("/upload")];
-    await act(async () => second.answer(Response.json({ storageId: "b" })));
-    await answer("/api/parse-invoice", { success: false });
-    await act(async () => first.answer(Response.json({ storageId: "a" })));
-    await answer("/api/parse-invoice", { success: false });
-    expect(await submit("invoice")).toEqual(["a"]);
-  });
-
-  it.each(KINDS)("RemovedItemsStayRemoved: %s returns when an upload finishes", async (kind) => {
-    await openSection(kind);
-    await startUpload(kind, "a");
-    await finishUpload(kind, "a");
-    await startUpload(kind, "b");
-    if (kind === "invoice") {
-      await click("Next");
-      await click("Back");
-    }
     await act(async () => fireEvent.click(removeButtons()[0]));
     await act(async () => fireEvent.click(removeButtons()[0]));
     await finishUpload(kind, "b");
-    expect(await submit(kind)).toEqual(["a", "b"]);
+    expect(await submit(kind)).toEqual(["b"]);
   });
 
-  it.each(KINDS)("FilesStayInTheirRequest: %s lands in the next request", async (kind) => {
+  it.each(KINDS)("FilesStayInTheirRequest: %s is dropped with its request", async (kind) => {
     await openSection(kind);
     await startUpload(kind, "a");
     await click("Cancel");
+    expect(prompt()).toBe("Discard This Event Request?");
+    await click("Discard Changes");
     expect([openScreen(), prompt()]).toEqual([null, null]);
     await openSection(kind, "Second");
-    await finishUpload(kind, "a");
-    expect(await submit(kind, "Second")).toEqual(["a"]);
-    expect(convex.event("Second")?.eventName).toBe("Second");
+    await startUpload(kind, "b");
+    await answer("/upload", { storageId: "a" });
+    await finishUpload(kind, "b");
+    expect(await submit(kind, "Second")).toEqual(["b"]);
   });
 
-  it("FailedUploadIsShown: a failed room file shows nothing", async () => {
-    await openSection("room file");
-    await startUpload("room file", "a");
-    const request = await take("/upload");
-    const before = screen.getByRole("dialog").textContent?.replace("Uploading room booking files…", "");
-    await act(async () => request.answer(new Response("", { status: 500 })));
-    expect(screen.getByRole("dialog").textContent).toBe(before);
-    expect(await submit("room file")).toEqual([]);
-  });
-
-  it("FailedUploadIsShown: an invoice that fails after leaving Funding shows nothing", async () => {
-    await openSection("invoice");
-    await startUpload("invoice", "a");
+  it.each(KINDS)("FailedUploadIsShown: a failed %s shows a message on every step", async (kind) => {
+    await openSection(kind);
+    await startUpload(kind, "a");
     await click("Next");
     const request = await take("/upload");
-    await act(async () => request.lose());
-    await click("Back");
-    expect(screen.queryByText(/Failed to upload file/)).toBeNull();
+    await act(async () => request.answer(new Response("", { status: 500 })));
+    while (!submitButton()) {
+      expect(screen.getByRole("alert").textContent).toMatch(/Couldn’t upload/);
+      await click("Next");
+    }
+    expect(screen.getByRole("alert").textContent).toMatch(/Couldn’t upload/);
+    while (!screen.queryByLabelText(PICKER[kind])) await click("Back");
+    expect(screen.getByText(/Check your connection and/)).toBeTruthy();
+    await startUpload(kind, "b");
+    await finishUpload(kind, "b");
+    expect(screen.queryByText(/Check your connection and/)).toBeNull();
+    expect(await submit(kind)).toEqual(["b"]);
   });
 });

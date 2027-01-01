@@ -27,7 +27,7 @@ All paths are under `apps/dashboard/`.
 - `src/routes/_dashboard/manage-events.tsx`: `handleCreateRequest`, `handleSaveRequest`, `handleUpdateRequest`
 - `convex/events.ts`: `create`, `update`, `updateStatus`
 
-Sync commit: `3d971db6c1887c86a2795c87e09959870b965a9b`. The model was last confirmed against the code at this commit. From the repo root, list what changed since:
+Sync commit: `3d971db6c1887c86a2795c87e09959870b965a9b` with [#161](https://github.com/IEEE-at-UC-San-Diego/ieeeatucsd-org/pull/161) applied. The model was last confirmed against the code in that state. From the repo root, list what changed since:
 
 ```bash
 git log --oneline 3d971db6..HEAD -- \
@@ -97,4 +97,4 @@ An expired session between the two calls does the same to a draft.
 
 **Confirmed rule.** A request started from a draft skips the requirements checkbox on purpose. Daniel confirmed this on December 31, 2026.
 
-**Left out.** Attachments (`verify-request-attachments`), edits made in the quick draft form before Convert (`verify-quick-draft`), closing the tab, and the back button of the browser.
+**Left out.** Attachments, and Submit waiting for a running upload (`verify-request-attachments`), edits made in the quick draft form before Convert (`verify-quick-draft`), closing the tab, and the back button of the browser.

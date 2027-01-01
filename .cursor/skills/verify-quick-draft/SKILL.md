@@ -27,7 +27,7 @@ All paths are under `apps/dashboard/`.
 - `src/components/manage-events/modals/EventRequestWizardModal.tsx`: `requestClose` and `isDirty`, for a form that was converted
 - `src/hooks/useUnsavedChangesGuard.ts`: `confirmDiscard`
 
-Sync commit: `3d971db6c1887c86a2795c87e09959870b965a9b`. The model was last confirmed against the code at this commit. From the repo root, list what changed since:
+Sync commit: `3d971db6c1887c86a2795c87e09959870b965a9b` with [#161](https://github.com/IEEE-at-UC-San-Diego/ieeeatucsd-org/pull/161) applied. The model was last confirmed against the code in that state. From the repo root, list what changed since:
 
 ```bash
 git log --oneline 3d971db6..HEAD -- \

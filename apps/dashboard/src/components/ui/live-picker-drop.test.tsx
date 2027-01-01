@@ -22,9 +22,11 @@ import { type ReactNode, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 import { EventViewModal } from "@/components/manage-events/modals/EventViewModal";
-import type { EventRequest } from "@/components/manage-events/types";
+import type { EventRequest, Invoice } from "@/components/manage-events/types";
 import { FundingSection } from "@/components/manage-events/wizard/FundingSection";
 import { LogisticsSection } from "@/components/manage-events/wizard/LogisticsSection";
+import { useInvoiceUpload } from "@/components/manage-events/wizard/useInvoiceUpload";
+import { useRoomBookingUpload } from "@/components/manage-events/wizard/useRoomBookingUpload";
 import { Route as ManageRoute } from "@/routes/_dashboard/manage-reimbursements";
 import { Route as ReimbursementRoute } from "@/routes/_dashboard/reimbursement";
 import { Route as SettingsRoute } from "@/routes/_dashboard/settings";
@@ -212,25 +214,65 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+function InvoicePicker({
+	generateUploadUrl,
+	invoices = [],
+}: {
+	generateUploadUrl: () => Promise<string>;
+	invoices?: Invoice[];
+}) {
+	const upload = useInvoiceUpload({
+		generateUploadUrl,
+		parseWithAI: false,
+		onFinished: () => {},
+	});
+	return (
+		<FundingSection
+			aiEnabled={false}
+			data={{ needsASFunding: false, asFundingRequired: false, invoices }}
+			onChange={() => {}}
+			onInvoicesChange={() => {}}
+			upload={upload}
+		/>
+	);
+}
+
+function RoomBookingPicker({
+	generateUploadUrl,
+}: {
+	generateUploadUrl: () => Promise<string>;
+}) {
+	const upload = useRoomBookingUpload({
+		generateUploadUrl,
+		onUploaded: () => {},
+	});
+	return (
+		<LogisticsSection
+			data={{
+				location: "Price Center",
+				startDate: Date.now(),
+				endDate: Date.now() + 3_600_000,
+				eventCode: "WS",
+				pointsToReward: 1,
+				hasFood: false,
+				willOrHaveRoomBooking: true,
+				roomBookingFiles: [],
+				foodDrinksBeingServed: false,
+			}}
+			onChange={() => {}}
+			onRoomBookingFilesChange={() => {}}
+			upload={upload}
+		/>
+	);
+}
+
 describe("invoice drop", () => {
 	function renderInvoices() {
-		const onChange = vi.fn();
 		const generateUploadUrl = vi.fn(async () => {
 			throw new Error("storage down");
 		});
-		renderWithConfirm(
-			<FundingSection
-				aiEnabled={false}
-				data={{
-					needsASFunding: false,
-					asFundingRequired: false,
-					invoices: [],
-				}}
-				onChange={onChange}
-				generateUploadUrl={generateUploadUrl}
-			/>,
-		);
-		return { onChange, generateUploadUrl };
+		renderWithConfirm(<InvoicePicker generateUploadUrl={generateUploadUrl} />);
+		return { generateUploadUrl };
 	}
 
 	it("shares type, size, and count checks between the picker and the drop target", async () => {
@@ -293,18 +335,7 @@ describe("invoice drop", () => {
 					release = () => resolve("http://127.0.0.1:9/upload");
 				}),
 		);
-		renderWithConfirm(
-			<FundingSection
-				aiEnabled={false}
-				data={{
-					needsASFunding: false,
-					asFundingRequired: false,
-					invoices: [],
-				}}
-				onChange={vi.fn()}
-				generateUploadUrl={generateUploadUrl}
-			/>,
-		);
+		renderWithConfirm(<InvoicePicker generateUploadUrl={generateUploadUrl} />);
 		const zone = zoneFor(screen.getByLabelText("Upload invoice file"));
 		dropFiles(zone, [pdf("one.pdf")]);
 		dropFiles(zone, [pdf("two.pdf")]);
@@ -371,27 +402,21 @@ describe("invoice drop", () => {
 	it("does not take a paste from the vendor field", async () => {
 		const generateUploadUrl = vi.fn(async () => "http://127.0.0.1:9/upload");
 		renderWithConfirm(
-			<FundingSection
-				aiEnabled={false}
-				data={{
-					needsASFunding: false,
-					asFundingRequired: false,
-					invoices: [
-						{
-							_id: "inv_1",
-							vendor: "Campus cafe",
-							items: [],
-							tax: 0,
-							tip: 0,
-							additionalFiles: [],
-							subtotal: 0,
-							total: 0,
-							amount: 0,
-							description: "",
-						},
-					],
-				}}
-				onChange={vi.fn()}
+			<InvoicePicker
+				invoices={[
+					{
+						_id: "inv_1",
+						vendor: "Campus cafe",
+						items: [],
+						tax: 0,
+						tip: 0,
+						additionalFiles: [],
+						subtotal: 0,
+						total: 0,
+						amount: 0,
+						description: "",
+					},
+				]}
 				generateUploadUrl={generateUploadUrl}
 			/>,
 		);
@@ -413,28 +438,14 @@ describe("invoice drop", () => {
 describe("room booking drop", () => {
 	it("keeps the valid files, names the rejects, and ignores a drop while pending", async () => {
 		let release: (() => void) | undefined;
-		const onUploadRoomBooking = vi.fn(
-			(_files: File[]) =>
-				new Promise<void>((resolve) => {
-					release = resolve;
+		const generateUploadUrl = vi.fn(
+			() =>
+				new Promise<string>((_resolve, reject) => {
+					release = () => reject(new Error("storage down"));
 				}),
 		);
 		renderWithConfirm(
-			<LogisticsSection
-				data={{
-					location: "Price Center",
-					startDate: Date.now(),
-					endDate: Date.now() + 3_600_000,
-					eventCode: "WS",
-					pointsToReward: 1,
-					hasFood: false,
-					willOrHaveRoomBooking: true,
-					roomBookingFiles: [],
-					foodDrinksBeingServed: false,
-				}}
-				onChange={vi.fn()}
-				onUploadRoomBooking={onUploadRoomBooking}
-			/>,
+			<RoomBookingPicker generateUploadUrl={generateUploadUrl} />,
 		);
 		const input = screen.getByLabelText("Room booking files");
 		input.focus();
@@ -449,42 +460,27 @@ describe("room booking drop", () => {
 				"notes.txt: Use a PDF, JPG, PNG, DOC, or DOCX file.",
 			),
 		).toBeTruthy();
-		await waitFor(() => expect(onUploadRoomBooking).toHaveBeenCalledTimes(1));
-		expect(onUploadRoomBooking.mock.calls[0]?.[0]).toHaveLength(1);
+		await waitFor(() => expect(generateUploadUrl).toHaveBeenCalledTimes(1));
 		dropFiles(zone, [pdf("other.pdf")]);
-		expect(onUploadRoomBooking).toHaveBeenCalledTimes(1);
+		expect(generateUploadUrl).toHaveBeenCalledTimes(1);
 		release?.();
 		await waitFor(() =>
 			expect(screen.queryByText("Uploading room booking files…")).toBeNull(),
 		);
 		dropFiles(zone, [pdf("again.pdf")]);
-		await waitFor(() => expect(onUploadRoomBooking).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(generateUploadUrl).toHaveBeenCalledTimes(2));
 	});
 
 	it("pastes images through the room booking control", async () => {
 		let release: (() => void) | undefined;
-		const onUploadRoomBooking = vi.fn(
-			(_files: File[]) =>
-				new Promise<void>((resolve) => {
-					release = resolve;
+		const generateUploadUrl = vi.fn(
+			() =>
+				new Promise<string>((_resolve, reject) => {
+					release = () => reject(new Error("storage down"));
 				}),
 		);
 		renderWithConfirm(
-			<LogisticsSection
-				data={{
-					location: "Price Center",
-					startDate: Date.now(),
-					endDate: Date.now() + 3_600_000,
-					eventCode: "WS",
-					pointsToReward: 1,
-					hasFood: false,
-					willOrHaveRoomBooking: true,
-					roomBookingFiles: [],
-					foodDrinksBeingServed: false,
-				}}
-				onChange={vi.fn()}
-				onUploadRoomBooking={onUploadRoomBooking}
-			/>,
+			<RoomBookingPicker generateUploadUrl={generateUploadUrl} />,
 		);
 		expect(screen.getByText(/Paste with Cmd/)).toBeTruthy();
 		const input = screen.getByLabelText("Room booking files");
@@ -495,7 +491,7 @@ describe("room booking drop", () => {
 
 		const textOnly = pasteOn(input, [{ kind: "string", type: "text/plain" }]);
 		expect(textOnly.defaultPrevented).toBe(false);
-		expect(onUploadRoomBooking).not.toHaveBeenCalled();
+		expect(generateUploadUrl).not.toHaveBeenCalled();
 
 		pasteOn(zone, [
 			fileEntry(new File(["g"], "shot.gif", { type: "image/gif" })),
@@ -505,13 +501,13 @@ describe("room booking drop", () => {
 				"shot.gif: Use a PDF, JPG, PNG, DOC, or DOCX file.",
 			),
 		).toBeTruthy();
-		expect(onUploadRoomBooking).not.toHaveBeenCalled();
+		expect(generateUploadUrl).not.toHaveBeenCalled();
 
 		const location = screen.getByLabelText(/Location/);
 		location.focus();
 		const inField = pasteOn(location, [fileEntry(png("shot.png"))]);
 		expect(inField.defaultPrevented).toBe(false);
-		expect(onUploadRoomBooking).not.toHaveBeenCalled();
+		expect(generateUploadUrl).not.toHaveBeenCalled();
 
 		pasteOn(zone, [
 			{ kind: "string", type: "text/plain" },
@@ -523,17 +519,16 @@ describe("room booking drop", () => {
 				"notes.txt: Use a PDF, JPG, PNG, DOC, or DOCX file.",
 			),
 		).toBeTruthy();
-		await waitFor(() => expect(onUploadRoomBooking).toHaveBeenCalledTimes(1));
-		expect(onUploadRoomBooking.mock.calls[0]?.[0]).toHaveLength(1);
+		await waitFor(() => expect(generateUploadUrl).toHaveBeenCalledTimes(1));
 
 		pasteOn(zone, [fileEntry(png("other.png"))]);
-		expect(onUploadRoomBooking).toHaveBeenCalledTimes(1);
+		expect(generateUploadUrl).toHaveBeenCalledTimes(1);
 		release?.();
 		await waitFor(() =>
 			expect(screen.queryByText("Uploading room booking files…")).toBeNull(),
 		);
 		pasteOn(zone, [fileEntry(png("again.png"))]);
-		await waitFor(() => expect(onUploadRoomBooking).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(generateUploadUrl).toHaveBeenCalledTimes(2));
 		release?.();
 		await waitFor(() =>
 			expect(screen.queryByText("Uploading room booking files…")).toBeNull(),
@@ -541,7 +536,7 @@ describe("room booking drop", () => {
 
 		fireEvent.click(input);
 		dropFiles(zone, [pdf("dropped.pdf")]);
-		await waitFor(() => expect(onUploadRoomBooking).toHaveBeenCalledTimes(3));
+		await waitFor(() => expect(generateUploadUrl).toHaveBeenCalledTimes(3));
 	});
 });
 

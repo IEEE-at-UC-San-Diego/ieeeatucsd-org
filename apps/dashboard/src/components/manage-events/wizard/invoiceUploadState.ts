@@ -34,7 +34,8 @@ export type InvoiceUploadAction =
 			stage: InvoiceUploadFailureStage;
 			message: string;
 	  }
-	| { type: "dismiss" };
+	| { type: "dismiss" }
+	| { type: "reset" };
 
 export const initialInvoiceUploadState: InvoiceUploadState = {
 	requestId: 0,
@@ -112,6 +113,8 @@ export function invoiceUploadReducer(
 		}
 		case "dismiss":
 			if (state.phase.status !== "failed") return state;
+			return { ...state, phase: { status: "idle" } };
+		case "reset":
 			return { ...state, phase: { status: "idle" } };
 		default: {
 			const unreachable: never = action;
