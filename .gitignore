@@ -12,6 +12,7 @@ final_review_gate.py
 
 # dependencies
 node_modules/
+.tear-failures/
 
 # turborepo
 .turbo
