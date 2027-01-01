@@ -89,4 +89,6 @@ Nobody has checked whether production still has such rows.
 - An Executive Officer has the same rights as an Administrator. The test checks that.
 - `ListingMatchesStatus` leaves out rows stored before #104. `StatusChangeSetsListing` covers them.
 
-**Left out.** `updateVcoPipeline`, check-in, and the decline reason. A General Officer can publish through `create` and `update`, although the page offers that only to admins. The repo's own tests expect it, so the model allows it.
+**Confirmed rule.** A General Officer may publish, through `create` and `update`. The page offers it only to admins. Daniel confirmed this on December 31, 2026.
+
+**Left out.** `updateVcoPipeline`, check-in, and the decline reason.

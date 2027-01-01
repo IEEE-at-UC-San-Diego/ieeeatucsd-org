@@ -95,4 +95,6 @@ An expired session between the two calls does the same to a draft.
 - The Convex client never sends one call twice.
 - `SubmitPassesEveryCheck` reads each step's check as one yes or no. The test checks the fields behind it.
 
-**Left out.** Attachments (`verify-request-attachments`), edits made in the quick draft form before Convert (`verify-quick-draft`), closing the tab, and the back button of the browser. A request converted from a draft starts at step 2 and never shows the requirements checkbox. The model takes that as intended.
+**Confirmed rule.** A request started from a draft skips the requirements checkbox on purpose. Daniel confirmed this on December 31, 2026.
+
+**Left out.** Attachments (`verify-request-attachments`), edits made in the quick draft form before Convert (`verify-quick-draft`), closing the tab, and the back button of the browser.
