@@ -8,10 +8,10 @@ CONSTANTS
   RequestEvents,      \* rows of the events table
   InternalEvents,     \* rows of the internalEvents table
   MaxEdits, MaxSyncs, MaxOutages,
-  \* Repairs for the known findings. FALSE is the code today.
-  KeepRemovedWhileClearing, AcceptAlreadyDeleted,
+  \* Fixes in the code today. FALSE undoes one.
+  ReadQueueBeforeEvents, AcceptAlreadyDeleted, KeepGoingAfterFailure,
   \* Broken variants. FALSE is the code today.
-  IgnoreProtectedIds, ClearBeforeDelete, SendInternalToPublic
+  IgnoreProtectedIds, ClearFailedRemovals, HideFailedRemovals, SendInternalToPublic
 
 VARIABLES
   event,      \* per event: "hidden", "live" or "deleted" in Convex
@@ -22,11 +22,13 @@ VARIABLES
   todo,       \* Google requests left in the current phase
   batch,      \* queue rows the sync read
   cleared,    \* what the last clearDeletionQueue dropped
-  lastRun,    \* "none", "ok", "outage" or "alreadyDeleted"
+  failed,     \* removals that failed in the last run, each with the reason
+  gone,       \* events cancelled before the last run began, and not live since
+  lastRun,    \* "none", "ok", "stopped" early, or "removalFailed"
   edits, syncs, outages
 
-vars == <<event, queue, google, pc, snapshot, todo, batch, cleared, lastRun,
-          edits, syncs, outages>>
+vars == <<event, queue, google, pc, snapshot, todo, batch, cleared, failed,
+          gone, lastRun, edits, syncs, outages>>
 
 Events == RequestEvents \cup InternalEvents
 Calendars == {"private", "public"}
@@ -39,6 +41,7 @@ Init ==
   /\ google = [c \in Calendars |-> [e \in Events |-> "none"]]
   /\ pc = "idle"
   /\ snapshot = {} /\ todo = {} /\ batch = {} /\ cleared = {}
+  /\ failed = {} /\ gone = {}
   /\ lastRun = "none"
   /\ edits = 0 /\ syncs = 0 /\ outages = 0
 
@@ -47,7 +50,7 @@ Init ==
 
 Edit == edits < MaxEdits /\ edits' = edits + 1
 SyncUntouched == UNCHANGED <<google, pc, snapshot, todo, batch, cleared,
-                             lastRun, syncs, outages>>
+                             failed, lastRun, syncs, outages>>
 QueueRemoval(e) ==
   queue' = queue \cup {[calendar |-> c, event |-> e, row |-> edits] : c \in CalendarsOf(e)}
 
@@ -55,104 +58,137 @@ QueueRemoval(e) ==
 Publish(e) ==
   /\ Edit /\ event[e] = "hidden"
   /\ event' = [event EXCEPT ![e] = "live"]
+  /\ gone' = gone \ {e}
   /\ UNCHANGED queue /\ SyncUntouched
 
 \* events.updateStatus or events.update taking a published event off the list
 Unpublish(e) ==
   /\ Edit /\ e \in RequestEvents /\ event[e] = "live"
   /\ event' = [event EXCEPT ![e] = "hidden"]
-  /\ QueueRemoval(e) /\ SyncUntouched
+  /\ UNCHANGED gone /\ QueueRemoval(e) /\ SyncUntouched
 
 \* events.remove or internalEvents.remove
 DeleteEvent(e) ==
   /\ Edit /\ event[e] = "live"
   /\ event' = [event EXCEPT ![e] = "deleted"]
-  /\ QueueRemoval(e) /\ SyncUntouched
+  /\ UNCHANGED gone /\ QueueRemoval(e) /\ SyncUntouched
 
 -----------------------------------------------------------------------------
 (* The sync. crons.ts runs it hourly, one run at a time.                     *)
 
 OfficersUntouched == UNCHANGED <<event, edits>>
 
-PublicSource(S) == IF SendInternalToPublic THEN S ELSE S \cap RequestEvents
-EnterPublic(S) ==
-  IF PublicSource(S) = {} THEN pc' = "readQueue" /\ todo' = {}
-  ELSE pc' = "putPublic" /\ todo' = {<<"public", e>> : e \in PublicSource(S)}
+FinishRun(result) == pc' = "idle" /\ todo' = {} /\ lastRun' = result
 
-\* getPublishedEventsForSync, the first read of a run
+\* The first read of a run
+BeginRun ==
+  /\ pc = "idle" /\ syncs < MaxSyncs /\ syncs' = syncs + 1
+  /\ gone' = {e \in Events : event[e] # "live"}
+  /\ cleared' = {} /\ failed' = {}
+
+\* selectGoogleCalendarDeletionsForSync
+Protected(r) == r.event \in snapshot
+EnterRemovals(rows) ==
+  /\ todo' = {<<r.calendar, r.event>> : r \in {q \in rows : IgnoreProtectedIds \/ ~Protected(q)}}
+  /\ pc' = IF todo' = {} THEN "clear" ELSE "delete"
+AfterCopies ==
+  IF ReadQueueBeforeEvents THEN EnterRemovals(batch) ELSE pc' = "readQueue" /\ todo' = {}
+
+\* getPendingDeletionQueue
+ReadDeletionQueue ==
+  /\ batch' = queue
+  /\ IF ReadQueueBeforeEvents
+     THEN BeginRun /\ pc' = "readPublished" /\ UNCHANGED todo
+     ELSE /\ pc = "readQueue" /\ EnterRemovals(queue)
+          /\ UNCHANGED <<syncs, gone, cleared, failed>>
+  /\ UNCHANGED <<queue, google, snapshot, lastRun, outages>> /\ OfficersUntouched
+
+\* getPublishedEventsForSync
 ReadPublishedEvents ==
-  /\ pc = "idle" /\ syncs < MaxSyncs
-  /\ syncs' = syncs + 1
+  /\ IF ReadQueueBeforeEvents
+     THEN pc = "readPublished" /\ UNCHANGED <<syncs, gone, batch, cleared, failed>>
+     ELSE BeginRun /\ batch' = {}
   /\ snapshot' = Live(RequestEvents)
   /\ pc' = "readInternal"
-  /\ todo' = {} /\ batch' = {} /\ cleared' = {}
-  /\ UNCHANGED <<queue, google, lastRun, outages>> /\ OfficersUntouched
+  /\ UNCHANGED <<queue, google, todo, lastRun, outages>> /\ OfficersUntouched
 
 \* getInternalEventsForSync
 ReadInternalEvents ==
   /\ pc = "readInternal"
-  /\ LET read == snapshot \cup Live(InternalEvents) IN
-       /\ snapshot' = read
-       /\ IF read = {} THEN pc' = "readQueue" /\ todo' = {}
-          ELSE pc' = "putPrivate" /\ todo' = {<<"private", e>> : e \in read}
-  /\ UNCHANGED <<queue, google, batch, cleared, lastRun, syncs, outages>>
+  /\ snapshot' = snapshot \cup Live(InternalEvents)
+  /\ pc' = "putPrivate"
+  /\ todo' = {<<"private", e>> : e \in snapshot'}
+  /\ UNCHANGED <<queue, google, batch, cleared, failed, gone, lastRun, syncs, outages>>
   /\ OfficersUntouched
+
+PublicSource == IF SendInternalToPublic THEN snapshot ELSE snapshot \cap RequestEvents
 
 \* createOrUpdateGoogleEvent. It writes status confirmed, which revives a
 \* removed copy.
 PutCopy(c, e) ==
   /\ pc \in {"putPrivate", "putPublic"} /\ <<c, e>> \in todo
   /\ google' = [google EXCEPT ![c][e] = "shown"]
-  /\ IF todo # {<<c, e>>} THEN todo' = todo \ {<<c, e>>} /\ UNCHANGED pc
-     ELSE IF pc = "putPrivate" THEN EnterPublic(snapshot)
-     ELSE pc' = "readQueue" /\ todo' = {}
-  /\ UNCHANGED <<queue, snapshot, batch, cleared, lastRun, syncs, outages>>
+  /\ todo' = todo \ {<<c, e>>}
+  /\ UNCHANGED <<queue, pc, snapshot, batch, cleared, failed, gone, lastRun, syncs, outages>>
   /\ OfficersUntouched
 
-\* getPendingDeletionQueue, then selectGoogleCalendarDeletionsForSync
-Protected(r) == r.event \in snapshot
-ReadDeletionQueue ==
-  /\ pc = "readQueue"
-  /\ batch' = queue
-  /\ todo' = {<<r.calendar, r.event>> : r \in {q \in queue : IgnoreProtectedIds \/ ~Protected(q)}}
-  /\ pc' = IF ClearBeforeDelete \/ todo' = {} THEN "clear" ELSE "delete"
-  /\ UNCHANGED <<queue, google, snapshot, cleared, lastRun, syncs, outages>>
+\* saveSyncState, after the last copy of a calendar
+SaveSyncState ==
+  /\ pc \in {"putPrivate", "putPublic"} /\ todo = {}
+  /\ IF pc = "putPrivate"
+     THEN pc' = "putPublic" /\ todo' = {<<"public", e>> : e \in PublicSource}
+     ELSE AfterCopies
+  /\ UNCHANGED <<queue, google, snapshot, batch, cleared, failed, gone, lastRun, syncs, outages>>
   /\ OfficersUntouched
 
-FinishRun(result) == pc' = "idle" /\ todo' = {} /\ lastRun' = result
+\* processQueuedGoogleCalendarDeletions goes on with the next removal.
+NextRemoval(c, e) ==
+  /\ todo' = todo \ {<<c, e>>}
+  /\ pc' = IF todo' = {} THEN "clear" ELSE pc
+  /\ UNCHANGED lastRun
+RemovalFailed(c, e, reason) ==
+  /\ failed' = failed \cup {<<c, e, reason>>}
+  /\ IF KeepGoingAfterFailure THEN NextRemoval(c, e) ELSE FinishRun("removalFailed")
+RemovalIsNext(c, e) ==
+  /\ pc = "delete" /\ <<c, e>> \in todo
+  /\ c = "public" => \A t \in todo : t[1] = "public"
 
 \* deleteGoogleEvent, private calendar first. Google answers 404 for a copy
 \* it never had and 410 for one it already removed.
 DeleteCopy(c, e) ==
-  /\ pc = "delete" /\ <<c, e>> \in todo
-  /\ c = "public" => \A t \in todo : t[1] = "public"
+  /\ RemovalIsNext(c, e)
   /\ IF google[c][e] = "removed" /\ ~AcceptAlreadyDeleted
-     THEN FinishRun("alreadyDeleted") /\ UNCHANGED google
+     THEN RemovalFailed(c, e, "alreadyDeleted") /\ UNCHANGED google
      ELSE /\ google' = [google EXCEPT ![c][e] = IF @ = "shown" THEN "removed" ELSE @]
-          /\ IF todo # {<<c, e>>}
-             THEN todo' = todo \ {<<c, e>>} /\ UNCHANGED <<pc, lastRun>>
-             ELSE IF ClearBeforeDelete THEN FinishRun("ok")
-             ELSE pc' = "clear" /\ todo' = {} /\ UNCHANGED lastRun
-  /\ UNCHANGED <<queue, snapshot, batch, cleared, syncs, outages>>
+          /\ NextRemoval(c, e) /\ UNCHANGED failed
+  /\ UNCHANGED <<queue, snapshot, batch, cleared, gone, syncs, outages>>
   /\ OfficersUntouched
 
-\* clearDeletionQueue, one mutation for every row the run read
+\* A removal that still fails after fetchGoogleWithRetry gives up
+GoogleRefusesRemoval(c, e) ==
+  /\ RemovalIsNext(c, e) /\ outages < MaxOutages /\ outages' = outages + 1
+  /\ RemovalFailed(c, e, "outage")
+  /\ UNCHANGED <<queue, google, snapshot, batch, cleared, gone, syncs>> /\ OfficersUntouched
+
+\* clearDeletionQueue, one mutation for every row the run is done with. The
+\* run then throws when a removal failed.
 ClearDeletionQueue ==
   /\ pc = "clear"
-  /\ LET keep == {r \in batch : KeepRemovedWhileClearing /\ Protected(r) /\ event[r.event] # "live"} IN
-       /\ queue' = queue \ (batch \ keep)
-       /\ cleared' = batch \ keep
-  /\ IF ClearBeforeDelete /\ todo # {} THEN pc' = "delete" /\ UNCHANGED <<todo, lastRun>>
-     ELSE FinishRun("ok")
-  /\ UNCHANGED <<google, snapshot, batch, syncs, outages>> /\ OfficersUntouched
+  /\ LET kept == {r \in batch : ~ClearFailedRemovals
+                    /\ \E f \in failed : f[1] = r.calendar /\ f[2] = r.event} IN
+       /\ queue' = queue \ (batch \ kept)
+       /\ cleared' = batch \ kept
+  /\ FinishRun(IF failed = {} \/ HideFailedRemovals THEN "ok" ELSE "removalFailed")
+  /\ UNCHANGED <<google, snapshot, batch, failed, gone, syncs, outages>> /\ OfficersUntouched
 
-\* A Google request still fails after fetchGoogleWithRetry gives up, so the
-\* run throws.
+\* Listing a calendar or writing a copy still fails after fetchGoogleWithRetry
+\* gives up, so the run throws before its removals.
 GoogleOutage ==
-  /\ pc \in {"putPrivate", "putPublic", "delete"} /\ outages < MaxOutages
+  /\ pc \in {"putPrivate", "putPublic"} /\ outages < MaxOutages
   /\ outages' = outages + 1
-  /\ FinishRun("outage")
-  /\ UNCHANGED <<queue, google, snapshot, batch, cleared, syncs>> /\ OfficersUntouched
+  /\ FinishRun("stopped")
+  /\ UNCHANGED <<queue, google, snapshot, batch, cleared, failed, gone, syncs>>
+  /\ OfficersUntouched
 
 Rest == pc = "idle" /\ UNCHANGED vars
 
@@ -160,11 +196,13 @@ Next ==
   \/ \E e \in Events : Publish(e)
   \/ \E e \in Events : Unpublish(e)
   \/ \E e \in Events : DeleteEvent(e)
+  \/ ReadDeletionQueue
   \/ ReadPublishedEvents
   \/ ReadInternalEvents
   \/ \E c \in Calendars, e \in Events : PutCopy(c, e)
-  \/ ReadDeletionQueue
+  \/ SaveSyncState
   \/ \E c \in Calendars, e \in Events : DeleteCopy(c, e)
+  \/ \E c \in Calendars, e \in Events : GoogleRefusesRemoval(c, e)
   \/ ClearDeletionQueue
   \/ GoogleOutage
   \/ Rest
@@ -178,8 +216,23 @@ CancelledEventHasRemovalQueued ==
     google[c][e] = "shown" /\ event[e] # "live"
       => \E r \in queue : r.calendar = c /\ r.event = e
 
-\* A copy that Google already removed never fails a run.
-AlreadyDeletedCopyNeverFailsSync == lastRun # "alreadyDeleted"
+\* An event cancelled before a run begins is off both calendars when that run
+\* succeeds.
+CancelledEventsLeaveWithNextSync ==
+  pc = "idle" /\ lastRun = "ok"
+    => \A e \in gone : \A c \in CalendarsOf(e) : google[c][e] # "shown"
+
+\* A copy that Google already removed never counts as a failure.
+AlreadyDeletedCopyNeverFailsSync == \A f \in failed : f[3] # "alreadyDeleted"
+
+\* When a removal fails, the run still removes every other cancelled event.
+FailedRemovalStopsNoOther ==
+  pc = "idle" /\ lastRun = "removalFailed"
+    => \A e \in gone : \A c \in CalendarsOf(e) :
+         google[c][e] = "shown" => \E f \in failed : f[1] = c /\ f[2] = e
+
+\* A run with a failed removal fails, so the failure shows in the logs.
+FailedRemovalFailsTheRun == pc = "idle" /\ failed # {} => lastRun = "removalFailed"
 
 \* After a successful run, every event it read that is still live is shown.
 LiveEventsAreShownAfterSync ==

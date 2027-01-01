@@ -178,6 +178,7 @@ const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.expor
 let world: World;
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("GOOGLE_CLIENT_EMAIL", "sync@example.com");
   vi.stubEnv("GOOGLE_PRIVATE_KEY", String(key));
   vi.stubEnv("PRIVATE_GOOGLE_CALENDAR_ID", "private");
@@ -203,6 +204,7 @@ describe("the real sync takes the model's steps", () => {
     await world.sync();
 
     expect(world.steps).toEqual([
+      "getPendingDeletionQueue",
       "getPublishedEventsForSync",
       "getInternalEventsForSync",
       "getSyncState",
@@ -214,7 +216,6 @@ describe("the real sync takes the model's steps", () => {
       "GET public",
       "PUT public kept",
       "saveSyncState",
-      "getPendingDeletionQueue",
       "DELETE private cancelled",
       "DELETE public cancelled",
       "clearDeletionQueue",
@@ -224,15 +225,82 @@ describe("the real sync takes the model's steps", () => {
     expect(world.tables.table("googleCalendarDeletionQueue")).toEqual([]);
   });
 
-  it("keeps the queue when Google fails on a delete", async () => {
-    await world.addRequest("cancelled");
-    await world.publish("cancelled");
+  it("goes on after a failed removal, keeps it queued, and fails the run", async () => {
+    for (const name of ["refused", "other"]) {
+      await world.addRequest(name);
+      await world.publish(name);
+    }
+    await world.sync();
+    await world.unpublish("refused");
+    await world.unpublish("other");
+    world.failOn = (step) => step === "DELETE private refused";
+    for (const _hour of [1, 2]) {
+      await expect(world.sync()).rejects.toThrow("removals failed and stay queued: 1");
+      expect(world.shown("private")).toEqual(["refused"]);
+      expect(world.shown("public")).toEqual([]);
+      expect(world.queued("private", "refused")).toBe(true);
+      expect(world.tables.table("googleCalendarDeletionQueue")).toHaveLength(1);
+    }
+    expect(console.error).toHaveBeenCalledTimes(2);
+
+    world.failOn = undefined;
+    await world.sync();
+    expect(world.shown("private")).toEqual([]);
+    expect(world.tables.table("googleCalendarDeletionQueue")).toEqual([]);
+  });
+
+  it("stops before the removals when writing a copy fails", async () => {
+    for (const name of ["live", "cancelled"]) {
+      await world.addRequest(name);
+      await world.publish(name);
+    }
     await world.sync();
     await world.unpublish("cancelled");
-    world.failOn = (step) => step === "DELETE private cancelled";
-    await expect(world.sync()).rejects.toThrow("Failed to delete");
+    world.failOn = (step) => step === "PUT public live";
+    await expect(world.sync()).rejects.toThrow("Failed to update");
     expect(world.cancelledWithoutRemoval("cancelled")).toEqual([]);
     expect(world.queued("private", "cancelled")).toBe(true);
+  });
+
+  it("removes an event cancelled or deleted at any moment of a sync with the next one", async () => {
+    for (const edit of ["unpublish", "remove"] as const) {
+      for (let moment = 0; ; moment += 1) {
+        world = new World();
+        world.install();
+        await world.addRequest("event");
+        await world.publish("event");
+        let editedBefore = "";
+        world.before = async (step, index) => {
+          if (index !== moment || editedBefore) return;
+          editedBefore = step;
+          await world[edit]("event");
+        };
+        await world.sync();
+        if (!editedBefore) {
+          expect(moment).toBe(world.steps.length);
+          break;
+        }
+        expect(world.cancelledWithoutRemoval("event"), `${edit} before ${editedBefore}`).toEqual([]);
+        await world.sync();
+        for (const calendar of calendars) {
+          expect(world.shown(calendar), `${edit} before ${editedBefore}`).toEqual([]);
+        }
+        expect(world.tables.table("googleCalendarDeletionQueue")).toEqual([]);
+      }
+    }
+  });
+
+  it("counts a copy that Google already deleted as removed", async () => {
+    await world.addRequest("event");
+    await world.publish("event");
+    await world.sync();
+    await world.unpublish("event");
+    await world.sync();
+    await world.publish("event");
+    await world.unpublish("event");
+    await world.sync();
+    expect(world.steps).toContain("DELETE private event");
+    expect(world.tables.table("googleCalendarDeletionQueue")).toEqual([]);
   });
 
   it("removes a deleted internal event from the private calendar only", async () => {
@@ -267,67 +335,8 @@ describe("the real sync takes the model's steps", () => {
   });
 });
 
-describe("known findings on the real code", () => {
-  it("CancelledEventHasRemovalQueued: cancelling during a sync leaves the event on Google", async () => {
-    const stranded: string[] = [];
-    for (const edit of ["unpublish", "remove"] as const) {
-      for (let moment = 1; ; moment += 1) {
-        world = new World();
-        world.install();
-        await world.addRequest("event");
-        await world.publish("event");
-        let editedBefore = "";
-        world.before = async (step, index) => {
-          if (index !== moment || editedBefore) return;
-          editedBefore = step;
-          await world[edit]("event");
-        };
-        await world.sync();
-        if (!editedBefore) break;
-        await world.sync();
-        await world.sync();
-        if (world.cancelledWithoutRemoval("event").length > 0) {
-          stranded.push(`${edit} before ${editedBefore}`);
-        }
-      }
-    }
-    expect(stranded).toContain("unpublish before PUT public event");
-    expect(stranded).toContain("remove before PUT public event");
-    expect(stranded).toContain("unpublish before getPendingDeletionQueue");
-    expect(stranded.some((moment) => moment.endsWith("clearDeletionQueue"))).toBe(false);
-  });
-
-  it("AlreadyDeletedCopyNeverFailsSync: one failed delete blocks every later sync", async () => {
-    await world.addRequest("event");
-    await world.addRequest("other");
-    await world.publish("event");
-    await world.publish("other");
-    await world.sync();
-    await world.unpublish("event");
-    world.failOn = (step) => step === "DELETE public event";
-    await expect(world.sync()).rejects.toThrow("Failed to delete");
-    world.failOn = undefined;
-
-    await expect(world.sync()).rejects.toThrow("(410)");
-    await world.unpublish("other");
-    await expect(world.sync()).rejects.toThrow("(410)");
-    await expect(world.sync()).rejects.toThrow("(410)");
-    expect(world.shown("public")).toEqual(["event", "other"]);
-  });
-
-  it("AlreadyDeletedCopyNeverFailsSync: cancelling twice between syncs does it with no outage", async () => {
-    await world.addRequest("event");
-    await world.publish("event");
-    await world.sync();
-    await world.unpublish("event");
-    await world.sync();
-    await world.publish("event");
-    await world.unpublish("event");
-    await expect(world.sync()).rejects.toThrow("(410)");
-    await expect(world.sync()).rejects.toThrow("(410)");
-  });
-
-  it("Distinct events can share one Google ID, which the model assumes cannot happen", () => {
+describe("an assumption the code does not guarantee", () => {
+  it("distinct events can share one Google ID", () => {
     expect(generateGoogleCalendarEventId("published", "k17w")).toBe(
       generateGoogleCalendarEventId("published", "k179"),
     );

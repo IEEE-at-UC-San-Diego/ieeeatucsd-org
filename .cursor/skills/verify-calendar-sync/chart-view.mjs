@@ -3,7 +3,6 @@ export const title = "A published event on Google Calendar";
 const shown = (v) => v.google.private.event === "shown" || v.google.public.event === "shown";
 
 export const state = (v) => {
-  if (v.lastRun === "alreadyDeleted") return "Every sync fails from now on";
   const stranded = ["private", "public"].some(
     (calendar) =>
       v.google[calendar].event === "shown" &&
@@ -16,7 +15,8 @@ export const state = (v) => {
   if (event === "Published") {
     return shown(v) ? "Published, on the calendar" : "Published, not on the calendar yet";
   }
-  if (v.pc !== "idle" && v.snapshot.includes("event")) {
+  const syncHasReadEvents = !["idle", "readPublished"].includes(v.pc);
+  if (syncHasReadEvents && v.snapshot.includes("event")) {
     return "Cancelled while a sync adds it";
   }
   return shown(v) ? "Cancelled, waiting to be removed" : "Cancelled, off the calendar";
@@ -30,12 +30,13 @@ const LABELS = {
   ReadPublishedEvents: "the hourly sync reads the events",
   ReadInternalEvents: "the hourly sync reads the events",
   ReadDeletionQueue: "the sync reads the removal requests",
-  ClearDeletionQueue: "the sync drops the removal request",
+  ClearDeletionQueue: "the hourly sync ends",
+  SaveSyncState: "the hourly sync moves on",
   GoogleOutage: "Google does not answer",
+  GoogleRefusesRemoval: "Google refuses, so the request stays queued",
 };
 export const step = (action, from, to) => {
   if (action !== "DeleteCopy") return LABELS[action] ?? null;
-  if (to.lastRun === "alreadyDeleted") return "the sync asks Google to remove a copy it already removed";
   return shown(to) || !shown(from)
     ? "the sync removes it from one calendar"
     : "the hourly sync removes it from both calendars";

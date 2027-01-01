@@ -1,22 +1,40 @@
 {
   "spec": "GoogleCalendarSync.tla",
-  "findings": {
-    "CancelledEventHasRemovalQueued": "Harm: a cancelled or deleted event stays on the Google calendars for good, and no later sync removes it.",
-    "AlreadyDeletedCopyNeverFailsSync": "Harm: every hourly sync fails from then on, so no cancelled event leaves the calendars."
-  },
-  "repaired": {
-    "KeepRemovedWhileClearing": "TRUE",
-    "AcceptAlreadyDeleted": "TRUE"
-  },
+  "findings": {},
   "broken": [
+    {
+      "name": "the queue is read after the events, and a removal queued in between is dropped",
+      "set": { "ReadQueueBeforeEvents": "FALSE" },
+      "fails": "CancelledEventHasRemovalQueued"
+    },
+    {
+      "name": "the queue is read after the events, and the event is still shown after the next sync",
+      "set": { "ReadQueueBeforeEvents": "FALSE" },
+      "fails": "CancelledEventsLeaveWithNextSync"
+    },
+    {
+      "name": "Google's answer 410 counts as a failure",
+      "set": { "AcceptAlreadyDeleted": "FALSE" },
+      "fails": "AlreadyDeletedCopyNeverFailsSync"
+    },
+    {
+      "name": "the run stops at the first failed removal",
+      "set": { "KeepGoingAfterFailure": "FALSE" },
+      "fails": "FailedRemovalStopsNoOther"
+    },
+    {
+      "name": "a run with a failed removal reports success",
+      "set": { "HideFailedRemovals": "TRUE" },
+      "fails": "FailedRemovalFailsTheRun"
+    },
     {
       "name": "delete ignores the IDs the run read as live",
       "set": { "IgnoreProtectedIds": "TRUE" },
       "fails": "LiveEventsAreShownAfterSync"
     },
     {
-      "name": "the queue is cleared before Google is asked to delete",
-      "set": { "ClearBeforeDelete": "TRUE" },
+      "name": "a failed removal is cleared with the rest",
+      "set": { "ClearFailedRemovals": "TRUE" },
       "fails": "RemovalWaitsForGoogle"
     },
     {
