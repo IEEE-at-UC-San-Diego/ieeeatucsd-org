@@ -36,8 +36,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: null,
 			convexSessionToken: null,
 			convexUser: undefined,
-			isProvisioningUser: false,
-			hasProvisioningAttempt: false,
+			accountSetupFailed: false,
 			authFailureReason: null,
 		});
 
@@ -45,7 +44,7 @@ describe("AuthFlow.resolveState", () => {
 		expect(state.isAuthResolved).toBe(false);
 	});
 
-	it("stays loading while provisioning is in progress", () => {
+	it("stays loading until the new account arrives", () => {
 		const state = AuthFlow.resolveState({
 			logtoLoading: false,
 			isAuthenticated: true,
@@ -53,8 +52,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: "access-token",
 			convexSessionToken: "session-token",
 			convexUser: null,
-			isProvisioningUser: true,
-			hasProvisioningAttempt: true,
+			accountSetupFailed: false,
 			authFailureReason: null,
 		});
 
@@ -70,8 +68,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: "access-token",
 			convexSessionToken: "session-token",
 			convexUser: { role: "Member" },
-			isProvisioningUser: false,
-			hasProvisioningAttempt: true,
+			accountSetupFailed: false,
 			authFailureReason: null,
 		});
 
@@ -87,8 +84,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: "access-token",
 			convexSessionToken: null,
 			convexUser: undefined,
-			isProvisioningUser: false,
-			hasProvisioningAttempt: false,
+			accountSetupFailed: false,
 			authFailureReason: null,
 		});
 
@@ -96,7 +92,7 @@ describe("AuthFlow.resolveState", () => {
 		expect(state.isAuthResolved).toBe(false);
 	});
 
-	it("clears loading after bounded null-user provisioning attempt", () => {
+	it("clears loading when account setup failed", () => {
 		const state = AuthFlow.resolveState({
 			logtoLoading: false,
 			isAuthenticated: true,
@@ -104,8 +100,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: "access-token",
 			convexSessionToken: "session-token",
 			convexUser: null,
-			isProvisioningUser: false,
-			hasProvisioningAttempt: true,
+			accountSetupFailed: true,
 			authFailureReason: null,
 		});
 
@@ -121,8 +116,7 @@ describe("AuthFlow.resolveState", () => {
 			accessToken: null,
 			convexSessionToken: null,
 			convexUser: undefined,
-			isProvisioningUser: false,
-			hasProvisioningAttempt: false,
+			accountSetupFailed: false,
 			authFailureReason: "session_mint_failed",
 		});
 
@@ -148,8 +142,7 @@ describe("AuthFlow.resolveStableUser", () => {
 			accessToken: "access-token",
 			convexSessionToken: "session-token",
 			convexUser: stableUser.user,
-			isProvisioningUser: false,
-			hasProvisioningAttempt: true,
+			accountSetupFailed: false,
 			authFailureReason: null,
 		});
 

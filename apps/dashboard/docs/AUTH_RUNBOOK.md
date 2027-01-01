@@ -60,6 +60,7 @@ sequenceDiagram
 
 - `reason=stale-callback`: browser callback state drifted; the app clears local SDK tokens and retries.
 - `reason=session-init`: bootstrap failed after bounded retry. The app preserves the Logto refresh token when it still works and re-bootstraps once before offering another OAuth login.
+- "We Couldn’t Set Up Your Account" on `/signin`: Logto sign-in worked, but `upsertFromAuth` failed or the new account didn't arrive within 12 seconds. Look for `auth_provision_failed` in the browser console and for `upsertFromAuth` errors in the Convex logs.
 
 ## Evidence To Capture In Staging
 
