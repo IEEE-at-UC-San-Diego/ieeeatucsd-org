@@ -261,7 +261,7 @@ if (tests.status !== 0) surprises += 1;
 const seconds = Math.round((Date.now() - started) / 1000);
 console.log(
   surprises === 0
-    ? `As recorded: ${holding.length} properties hold, ${findings.length} known findings (${seconds}s)`
+    ? `As recorded: properties that hold: ${holding.length}, known findings: ${findings.length} (${seconds}s)`
     : `${surprises} results differ from checks.json (${seconds}s). Read the skill before you edit the model.`,
 );
 process.exit(surprises === 0 ? 0 : 1);

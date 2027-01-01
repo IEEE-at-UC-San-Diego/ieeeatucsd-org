@@ -8,6 +8,7 @@
 EXTENDS Naturals
 
 CONSTANTS
+  Openings,       \* how the run may open the wizard
   \* Repair for the known finding. FALSE is the code today.
   SubmitInOneCall,
   \* Broken variants. FALSE is the code today.
@@ -37,7 +38,7 @@ Pending == phase \in {"saving", "submitting"}
 Stored == opened \in {"stored draft", "stored request"}
 
 Init ==
-  /\ opened \in {"new request", "new from draft form", "stored draft", "stored request"}
+  /\ opened \in Openings
   /\ open = TRUE
   /\ step = IF opened = "new request" THEN 1 ELSE 2
   /\ phase = "editing"
@@ -198,4 +199,9 @@ EditsAreNotDroppedSilently == ~lost
 
 \* When Submit reports a failure, the stored request is as it was before.
 FailedSubmitChangesNothing == phase = "failed" => ~changed
+
+\* chart-draft.cfg draws a complete draft that no one else touches, and stops a
+\* run at its first bug.
+CompleteUntouchedDraft ==
+  basics /\ logistics /\ stored # "published" /\ FailedSubmitChangesNothing
 =============================================================================

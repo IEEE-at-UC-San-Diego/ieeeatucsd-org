@@ -202,4 +202,9 @@ NoUploadIsSuperseded == \A u \in Ids : uploads[u].phase # "superseded"
 \* A file that never reached storage is never listed.
 ListedFilesAreStored ==
   \A item \in list : item.id # 0 => uploads[item.id].phase # "failed"
+
+\* chart.cfg stops a run at its first bug, which keeps the chart readable.
+StopAtFirstBug ==
+  /\ SubmittedRequestHasEveryUpload /\ ListedItemsStay /\ RemovedItemsStayRemoved
+  /\ FilesStayInTheirRequest /\ FailedUploadIsShown
 =============================================================================

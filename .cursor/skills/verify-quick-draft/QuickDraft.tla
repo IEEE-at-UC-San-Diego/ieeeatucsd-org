@@ -177,4 +177,7 @@ CancelAsksFirst == "cancel" \notin lost
 
 \* A delete that finishes closes only the event it deleted.
 DeleteClosesOnlyItsEvent == ~wronglyClosed
+
+\* chart.cfg stops a run at its first bug, which keeps the chart readable.
+StopAtFirstBug == lost = {}
 =============================================================================

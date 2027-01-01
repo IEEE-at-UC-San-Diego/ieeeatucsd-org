@@ -111,7 +111,7 @@ describe("the real wizard takes the model's steps", () => {
     await next(3);
     await click("Submit Request");
     await convex.next("create").fail();
-    expect(screen.getByRole("alert").textContent).toBe("Connection lost");
+    expect(screen.getByRole("alert").textContent).toBe("Auth token expired");
     await click("Submit Request");
     await convex.next("create").succeed();
     expect(convex.tables.table("events")).toHaveLength(1);
@@ -159,7 +159,7 @@ describe("known findings on the real code", () => {
     await click("Submit Request");
     await convex.next("update").succeed();
     await convex.next("updateStatus").fail();
-    expect(screen.getByRole("alert").textContent).toBe("Connection lost");
+    expect(screen.getByRole("alert").textContent).toBe("Auth token expired");
     expect(convex.event("Renamed")?.status).toBe("draft");
   });
 

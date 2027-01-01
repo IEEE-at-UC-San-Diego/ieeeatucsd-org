@@ -101,7 +101,7 @@ class Backend {
                     authToken: "token",
                   }),
                 ),
-              fail: (message = "Connection lost") =>
+              fail: (message = "Auth token expired") =>
                 answer(() => Promise.reject(new Error(message))),
             };
             this.calls.push(call);
