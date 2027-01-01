@@ -87,7 +87,7 @@ let cachedAccessToken: { token: string; expiresAt: number } | null = null;
 const GOOGLE_API_MAX_RETRIES = 5;
 const GOOGLE_CALENDAR_MAX_RESULTS = 2500;
 const GOOGLE_CALENDAR_CONCURRENCY = 5;
-const GOOGLE_CALENDAR_SYNC_VERSION = "gcal-sync-explicit-delete-queue-2026-05-11";
+const GOOGLE_CALENDAR_SYNC_VERSION = "gcal-sync-read-queue-first-2026-12-31";
 const GOOGLE_CALENDAR_SOURCE_DROP_RATIO = 0.5;
 const GOOGLE_CALENDAR_SEND_UPDATES = "none";
 
@@ -484,20 +484,16 @@ async function deleteGoogleEvent(accessToken: string, calendarId: string, eventI
   });
   const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}?${params.toString()}`;
 
-  const response = await fetchGoogleWithRetry(
+  await fetchGoogleWithRetry(
     url,
     {
       method: "DELETE",
       headers: { Authorization: `Bearer ${accessToken}` },
     },
     `Failed to delete Google Calendar event for calendar ${calendarId}`,
-    [404],
+    // 404: this calendar never had the event. 410: the event is already deleted.
+    [404, 410],
   );
-
-  if (!response.ok && response.status !== 404) {
-    const error = await response.text();
-    throw new Error(`Failed to delete event from Google Calendar: ${error}`);
-  }
 }
 
 export function selectGoogleCalendarDeletionsForSync(
@@ -541,6 +537,7 @@ async function processQueuedGoogleCalendarDeletions(
   ctx: ActionCtx,
   accessToken: string,
   config: GoogleConfig,
+  pendingDeletions: PendingGoogleCalendarDeletion[],
   privateProtectedEventIds: Set<string>,
   publicProtectedEventIds: Set<string>,
 ): Promise<{
@@ -548,12 +545,8 @@ async function processQueuedGoogleCalendarDeletions(
   publicDeletedCount: number;
   skippedCount: number;
   clearedCount: number;
+  failedCount: number;
 }> {
-  const pendingDeletions = await ctx.runQuery(
-    internal.googleCalendarQueries.getPendingDeletionQueue,
-    {},
-  ) as PendingGoogleCalendarDeletion[];
-
   const privateSelection = selectGoogleCalendarDeletionsForSync(
     pendingDeletions.filter((deletion) => deletion.calendar === "private"),
     privateProtectedEventIds,
@@ -567,16 +560,25 @@ async function processQueuedGoogleCalendarDeletions(
     ...publicSelection.deletionsToProcess,
   ];
 
+  const deleted: SelectedGoogleCalendarDeletion[] = [];
   for (const deletion of deletionsToProcess) {
     const calendarId =
       deletion.calendar === "private" ? config.privateCalendarId : config.publicCalendarId;
-    await deleteGoogleEvent(accessToken, calendarId, deletion.googleEventId);
+    try {
+      await deleteGoogleEvent(accessToken, calendarId, deletion.googleEventId);
+      deleted.push(deletion);
+    } catch (error) {
+      console.error(
+        `Google Calendar removal failed and stays queued calendar=${deletion.calendar} event=${deletion.googleEventId} reason=${deletion.reason}:`,
+        error,
+      );
+    }
   }
 
   const queueIdsToClear = [
     ...privateSelection.skippedQueueIds,
     ...publicSelection.skippedQueueIds,
-    ...deletionsToProcess.flatMap((deletion) => deletion.queueIds),
+    ...deleted.flatMap((deletion) => deletion.queueIds),
   ];
 
   if (queueIdsToClear.length > 0) {
@@ -586,11 +588,12 @@ async function processQueuedGoogleCalendarDeletions(
   }
 
   return {
-    privateDeletedCount: privateSelection.deletionsToProcess.length,
-    publicDeletedCount: publicSelection.deletionsToProcess.length,
+    privateDeletedCount: deleted.filter((deletion) => deletion.calendar === "private").length,
+    publicDeletedCount: deleted.filter((deletion) => deletion.calendar === "public").length,
     skippedCount:
       privateSelection.skippedQueueIds.length + publicSelection.skippedQueueIds.length,
     clearedCount: queueIdsToClear.length,
+    failedCount: deletionsToProcess.length - deleted.length,
   };
 }
 
@@ -791,6 +794,12 @@ async function runGoogleCalendarSync(ctx: ActionCtx, options: RunGoogleCalendarS
     `Google Calendar sync start version=${GOOGLE_CALENDAR_SYNC_VERSION} entrypoint=${options.entrypoint} privateCalendar=${redactCalendarId(config.privateCalendarId)} publicCalendar=${redactCalendarId(config.publicCalendarId)} allowEmptyPrune=${options.allowEmptyPrune}`,
   );
 
+  // Read the queue before the events. An event that is live in the later read was
+  // published again after its removal was queued, so that removal is out of date.
+  const pendingDeletions = await ctx.runQuery(
+    internal.googleCalendarQueries.getPendingDeletionQueue,
+    {},
+  );
   const publishedEvents = await ctx.runQuery(internal.googleCalendarQueries.getPublishedEventsForSync, {});
   const internalEvents = await ctx.runQuery(internal.googleCalendarQueries.getInternalEventsForSync, {});
 
@@ -839,6 +848,7 @@ async function runGoogleCalendarSync(ctx: ActionCtx, options: RunGoogleCalendarS
     ctx,
     accessToken,
     config,
+    pendingDeletions,
     privateProtectedEventIds,
     publicProtectedEventIds,
   );
@@ -850,12 +860,18 @@ async function runGoogleCalendarSync(ctx: ActionCtx, options: RunGoogleCalendarS
   }
 
   console.log(
-    `Google Calendar sync queued deletions version=${GOOGLE_CALENDAR_SYNC_VERSION} entrypoint=${options.entrypoint} privateDeleted=${queuedDeletionStats.privateDeletedCount} publicDeleted=${queuedDeletionStats.publicDeletedCount} skippedRepublished=${queuedDeletionStats.skippedCount} clearedQueueItems=${queuedDeletionStats.clearedCount}`,
+    `Google Calendar sync queued deletions version=${GOOGLE_CALENDAR_SYNC_VERSION} entrypoint=${options.entrypoint} privateDeleted=${queuedDeletionStats.privateDeletedCount} publicDeleted=${queuedDeletionStats.publicDeletedCount} skippedRepublished=${queuedDeletionStats.skippedCount} clearedQueueItems=${queuedDeletionStats.clearedCount} failed=${queuedDeletionStats.failedCount}`,
   );
 
   console.log(
     `Google Calendar sync end version=${GOOGLE_CALENDAR_SYNC_VERSION} entrypoint=${options.entrypoint} publishedCount=${publishedEvents.length} internalCount=${internalEvents.length} privateDeleted=${privateSyncStats.deletedCount} publicDeleted=${publicSyncStats.deletedCount} privateQueuedDeleted=${queuedDeletionStats.privateDeletedCount} publicQueuedDeleted=${queuedDeletionStats.publicDeletedCount} privateDeferredDeletes=${privateSyncStats.deferredDeleteCount} publicDeferredDeletes=${publicSyncStats.deferredDeleteCount} privatePruneSkippedReason=${privateSyncStats.pruneSkippedReason ?? "none"} publicPruneSkippedReason=${publicSyncStats.pruneSkippedReason ?? "none"}`,
   );
+
+  if (queuedDeletionStats.failedCount > 0) {
+    throw new Error(
+      `Google Calendar removals failed and stay queued: ${queuedDeletionStats.failedCount}`,
+    );
+  }
 
   return {
     publishedCount: publishedEvents.length,
