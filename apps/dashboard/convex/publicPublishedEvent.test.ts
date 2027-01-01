@@ -16,7 +16,6 @@ describe("PublicPublishedEvent.fromDocument", () => {
         _id: "events:workshop",
         eventName: "Late Workshop",
         eventDescription: "Soldering",
-        eventCode: "WS-18",
         location: "CSE 1202",
         files: ["https://cdn.example/flyer.png"],
         pointsToReward: 10,
@@ -33,7 +32,6 @@ describe("PublicPublishedEvent.fromDocument", () => {
       _id: "events:workshop",
       eventName: "Late Workshop",
       eventDescription: "Soldering",
-      eventCode: "WS-18",
       location: "CSE 1202",
       files: ["https://cdn.example/flyer.png"],
       pointsToReward: 10,
@@ -47,7 +45,7 @@ describe("PublicPublishedEvent.fromDocument", () => {
     });
   });
 
-  it("drops VCO pipeline, invoice, and request-workflow fields", () => {
+  it("drops the check-in code, VCO pipeline, invoice, and request-workflow fields", () => {
     const fatEvent = {
       _id: "events:industry-night",
       eventName: "Industry Night",
@@ -57,6 +55,7 @@ describe("PublicPublishedEvent.fromDocument", () => {
       endDate: 1_762_106_000_000,
       published: true,
       eventType: "professional" as const,
+      eventCode: "WS-18",
       finId: "FIN-4491",
       funded: true,
       tresOwner: "vco",
@@ -82,6 +81,7 @@ describe("PublicPublishedEvent.fromDocument", () => {
       ...calendarMeta,
     });
 
+    expect(view).not.toHaveProperty("eventCode");
     expect(view).not.toHaveProperty("finId");
     expect(view).not.toHaveProperty("funded");
     expect(view).not.toHaveProperty("tresOwner");

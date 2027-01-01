@@ -4,7 +4,6 @@ export interface Event {
 	_id: string;
 	eventName: string;
 	eventDescription: string;
-	eventCode: string;
 	location: string;
 	files: string[];
 	pointsToReward: number;

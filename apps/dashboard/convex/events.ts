@@ -66,7 +66,7 @@ function removeUndefinedFields<T extends Record<string, unknown>>(data: T): Part
 }
 
 function eventMatchesCode(
-  event: { _id: string; eventCode?: string },
+  event: { eventCode?: string },
   normalizedInputCode: string,
   canonicalInputCode?: string,
 ): boolean {
@@ -78,14 +78,6 @@ function eventMatchesCode(
   if (canonicalInputCode) {
     const candidateCanonicalCode = canonicalizeEventCode(event.eventCode);
     if (candidateCanonicalCode && candidateCanonicalCode === canonicalInputCode) {
-      return true;
-    }
-  }
-
-  // Some legacy rows displayed this fallback code without persisting eventCode.
-  if (!candidateCode) {
-    const generatedCode = normalizeEventCode(`EVENT-${event._id.slice(-6)}`);
-    if (generatedCode && generatedCode === normalizedInputCode) {
       return true;
     }
   }
@@ -228,18 +220,6 @@ export const listPublished = query({
         });
       }),
     );
-  },
-});
-
-export const listMine = query({
-  args: { logtoId: v.string(), authToken: v.string() },
-  handler: async (ctx, args) => {
-    const user = await requireCurrentUser(ctx, args.logtoId, args.authToken);
-    const userId = user.logtoId ?? user.authUserId ?? "";
-    return await ctx.db
-      .query("events")
-      .withIndex("by_requestedUser", (q) => q.eq("requestedUser", userId))
-      .collect();
   },
 });
 
@@ -393,47 +373,6 @@ export const listAll = query({
         };
       })
     );
-  },
-});
-
-export const getByCode = query({
-  args: { logtoId: v.string(), authToken: v.string(), eventCode: v.string() },
-  handler: async (ctx, args) => {
-    await requireCurrentUser(ctx, args.logtoId, args.authToken);
-    const normalizedCode = normalizeEventCode(args.eventCode);
-    if (!normalizedCode) return null;
-    const canonicalCode = canonicalizeEventCode(normalizedCode);
-
-    let event = await ctx.db
-      .query("events")
-      .withIndex("by_eventCode", (q) => q.eq("eventCode", normalizedCode))
-      .first();
-
-    if (!event) {
-      const allEvents = await ctx.db.query("events").collect();
-      event =
-        allEvents.find((candidate) =>
-          eventMatchesCode(
-            { _id: candidate._id as string, eventCode: candidate.eventCode },
-            normalizedCode,
-            canonicalCode,
-          ),
-        ) ?? null;
-    }
-
-    return event;
-  },
-});
-
-export const get = query({
-  args: {
-    logtoId: v.string(),
-    authToken: v.string(),
-    id: v.id("events"),
-  },
-  handler: async (ctx, args) => {
-    await requireCurrentUser(ctx, args.logtoId, args.authToken);
-    return await ctx.db.get(args.id);
   },
 });
 
@@ -909,7 +848,7 @@ export const checkIn = mutation({
       }
 
       const matchesSelectedEvent = eventMatchesCode(
-        { _id: selectedEvent._id as string, eventCode: selectedEvent.eventCode },
+        selectedEvent,
         normalizedInputCode,
         canonicalInputCode,
       );
@@ -932,7 +871,7 @@ export const checkIn = mutation({
         event =
           allEvents.find((candidate) =>
             eventMatchesCode(
-              { _id: candidate._id as string, eventCode: candidate.eventCode },
+              candidate,
               normalizedInputCode,
               canonicalInputCode,
             ),
