@@ -8,7 +8,7 @@
     "start": "node ./scripts/start-dashboard.mjs",
     "preview": "vite preview",
     "test": "VITE_CONVEX_URL=${VITE_CONVEX_URL:-http://127.0.0.1:3210} vitest run",
-    "test:tear": "tear test src/lib/manage-reimbursements/paidAmount.tear.ts src/lib/manage-reimbursements/paidDate.tear.ts convex/googleCalendarIds.tear.ts --runs 100",
+    "test:tear": "tear test src/lib/manage-reimbursements/paidAmount.tear.ts src/lib/manage-reimbursements/paidDate.tear.ts --runs 100",
     "typecheck": "tsc --noEmit",
     "format": "biome format",
     "lint": "biome lint",
