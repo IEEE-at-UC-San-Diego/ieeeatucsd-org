@@ -20,7 +20,6 @@ export type PublicPublishedEventSource = {
   _id: string;
   eventName: string;
   eventDescription: string;
-  eventCode?: string;
   location: string;
   files?: string[];
   pointsToReward?: number;
@@ -44,7 +43,8 @@ export type PublicPublishedEventView = Omit<
  * Public listing shape for published events.
  *
  * `events.listPublished` is unauthenticated (website + member Events page),
- * so internal request/VCO fields must not ride along on the document spread.
+ * so check-in codes and internal request/VCO fields must not ride along on the
+ * document spread.
  */
 export class PublicPublishedEvent {
   static fromDocument(
@@ -55,7 +55,6 @@ export class PublicPublishedEvent {
       _id: event._id,
       eventName: event.eventName,
       eventDescription: event.eventDescription,
-      eventCode: event.eventCode,
       location: event.location,
       files: event.files,
       pointsToReward:
