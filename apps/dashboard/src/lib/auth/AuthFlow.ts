@@ -5,8 +5,7 @@ export interface AuthStateInput {
 	accessToken: string | null;
 	convexSessionToken: string | null;
 	convexUser: unknown;
-	isProvisioningUser: boolean;
-	hasProvisioningAttempt: boolean;
+	accountSetupFailed: boolean;
 	authFailureReason: string | null;
 }
 
@@ -124,8 +123,7 @@ export class AuthFlow {
 		accessToken,
 		convexSessionToken,
 		convexUser,
-		isProvisioningUser,
-		hasProvisioningAttempt,
+		accountSetupFailed,
 		authFailureReason,
 	}: AuthStateInput) {
 		if (authFailureReason) {
@@ -161,9 +159,7 @@ export class AuthFlow {
 		}
 
 		const isAuthResolved =
-			convexUser !== undefined &&
-			!(convexUser === null && isProvisioningUser) &&
-			!(convexUser === null && !hasProvisioningAttempt);
+			convexUser !== undefined && (convexUser !== null || accountSetupFailed);
 
 		return {
 			isAuthResolved,

@@ -11,7 +11,16 @@ export const Route = createFileRoute("/signin")({
 });
 
 function SignInPage() {
-	const { signIn, isAuthenticated, isLoading, authFailureReason } = useAuth();
+	const {
+		signIn,
+		signOut,
+		retryAccountSetup,
+		isAuthenticated,
+		isLoading,
+		accountSetup,
+		authFailureReason,
+		user,
+	} = useAuth();
 	const navigate = useNavigate();
 	const reason = useMemo(() => {
 		if (typeof window === "undefined") return null;
@@ -19,12 +28,12 @@ function SignInPage() {
 	}, []);
 
 	useEffect(() => {
-		if (!isLoading && isAuthenticated && !authFailureReason) {
+		if (!isLoading && user && !authFailureReason) {
 			// Successful auth means future soft recoveries in this tab can retry.
 			AuthFlow.clearRecoveryLatches();
 			navigate({ to: "/overview", replace: true });
 		}
-	}, [authFailureReason, isLoading, isAuthenticated, navigate]);
+	}, [authFailureReason, isLoading, user, navigate]);
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -62,7 +71,9 @@ function SignInPage() {
 	// The card is this page. Holding the dashboard shell while Logto reads an
 	// empty session paints the wrong layout, then swaps in the card. A restored
 	// session leaves for the dashboard, and that frame matches the shell.
-	if (isAuthenticated && !authFailureReason) {
+	const isSignedIn = isAuthenticated && !authFailureReason;
+	const accountMissing = isSignedIn && !user && accountSetup !== "pending";
+	if (isSignedIn && !accountMissing) {
 		return <DashboardLoadingShell title="Overview" />;
 	}
 
@@ -81,38 +92,75 @@ function SignInPage() {
 								className="h-20 w-20"
 							/>
 						</div>
-						<h1 className="mb-2 text-2xl font-semibold tracking-[-0.04em] text-balance text-foreground">
-							Welcome
-						</h1>
-						<p className="text-sm leading-5 text-muted-foreground">
-							Sign in to the{" "}
-							<span className="font-medium text-foreground">
-								IEEE Student Branch at UC San Diego
-							</span>{" "}
-							dashboard
-						</p>
-						{reason === "session-init" && (
-							<output className="block mt-3 text-sm text-tone-warning">
-								Session initialization failed. Sign in again.
-							</output>
-						)}
-						{reason === "stale-callback" && (
-							<output className="block mt-3 text-sm text-tone-warning">
-								Your previous sign-in callback expired. Retrying sign-in now.
-							</output>
+						{accountMissing ? (
+							<div role="alert">
+								<h1 className="mb-2 text-2xl font-semibold tracking-[-0.04em] text-balance text-foreground">
+									We Couldn’t Set Up Your Account
+								</h1>
+								<p className="text-sm leading-5 text-pretty text-muted-foreground">
+									You’re signed in with Google, but we couldn’t create your
+									dashboard account. Try again in a moment, or sign out to use a
+									different Google account.
+								</p>
+							</div>
+						) : (
+							<>
+								<h1 className="mb-2 text-2xl font-semibold tracking-[-0.04em] text-balance text-foreground">
+									Welcome
+								</h1>
+								<p className="text-sm leading-5 text-muted-foreground">
+									Sign in to the{" "}
+									<span className="font-medium text-foreground">
+										IEEE Student Branch at UC San Diego
+									</span>{" "}
+									dashboard
+								</p>
+								{reason === "session-init" && (
+									<output className="block mt-3 text-sm text-tone-warning">
+										Session initialization failed. Sign in again.
+									</output>
+								)}
+								{reason === "stale-callback" && (
+									<output className="block mt-3 text-sm text-tone-warning">
+										Your previous sign-in callback expired. Retrying sign-in
+										now.
+									</output>
+								)}
+							</>
 						)}
 					</div>
 
-					<div>
-						<Button
-							onClick={handleSignIn}
-							disabled={isLoading}
-							className="h-12 w-full text-base"
-							size="lg"
-						>
-							Continue with Google
-						</Button>
-					</div>
+					{accountMissing ? (
+						<div className="space-y-3">
+							<Button
+								onClick={retryAccountSetup}
+								disabled={accountSetup === "retrying"}
+								className="w-full"
+								size="lg"
+							>
+								{accountSetup === "retrying" ? "Trying Again…" : "Try Again"}
+							</Button>
+							<Button
+								variant="outline"
+								onClick={signOut}
+								className="w-full"
+								size="lg"
+							>
+								Sign Out
+							</Button>
+						</div>
+					) : (
+						<div>
+							<Button
+								onClick={handleSignIn}
+								disabled={isLoading}
+								className="h-12 w-full text-base"
+								size="lg"
+							>
+								Continue with Google
+							</Button>
+						</div>
+					)}
 
 					<div className="mt-8 border-t pt-6 text-center text-sm text-muted-foreground">
 						Need access?{" "}

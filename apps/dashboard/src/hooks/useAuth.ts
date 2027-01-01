@@ -38,8 +38,11 @@ export type AuthFailureReason =
 	| "user_query_timeout"
 	| null;
 
+type AccountSetup = "pending" | "failed" | "retrying";
+
 const isServer = typeof window === "undefined";
 const AUTH_BOOTSTRAP_TIMEOUT_MS = 15_000;
+const ACCOUNT_SETUP_TIMEOUT_MS = 12_000;
 const REFRESH_RETRY_MS = 15_000;
 const RECOVERY_REASON = "session-init";
 
@@ -49,7 +52,7 @@ const ssrDefaults = {
 	isAuthenticated: false as const,
 	isLoading: true as const,
 	isAuthResolved: false as const,
-	isProvisioningUser: false as const,
+	accountSetup: "pending" as AccountSetup,
 	authFailureReason: null as AuthFailureReason,
 	user: null,
 	userRole: "Member" as UserRole,
@@ -61,6 +64,7 @@ const ssrDefaults = {
 	getAuthHeaders: (): Record<string, string> => ({}),
 	signIn: () => {},
 	signOut: () => {},
+	retryAccountSetup: () => {},
 	ensureBridgeSession: async () => {
 		throw new Error("Authentication required");
 	},
@@ -124,7 +128,7 @@ function useAuthClient() {
 		number | null
 	>(null);
 	const [holdBridgeQueries, setHoldBridgeQueries] = useState(false);
-	const [isProvisioningUser, setIsProvisioningUser] = useState(false);
+	const [accountSetup, setAccountSetup] = useState<AccountSetup>("pending");
 	const [authFailureReason, setAuthFailureReason] =
 		useState<AuthFailureReason>(null);
 	const lastProvisioningAttemptRef = useRef<string | null>(null);
@@ -189,7 +193,7 @@ function useAuthClient() {
 		setConvexSessionExpiresAt(null);
 		setHoldBridgeQueries(false);
 		nullRetryRef.current = false;
-		setIsProvisioningUser(false);
+		setAccountSetup("pending");
 		lastProvisioningAttemptRef.current = null;
 		refreshInFlightRef.current = null;
 		sessionEpochRef.current += 1;
@@ -552,11 +556,33 @@ function useAuthClient() {
 		markAuthFailure,
 	]);
 
-	useEffect(() => {
-		if (authFailureReason) {
-			setIsProvisioningUser(false);
-			return;
+	const createAccount = useCallback(async () => {
+		const epoch = sessionEpochRef.current;
+		try {
+			const claims = await getIdTokenClaimsRef.current?.();
+			const idToken = await getIdTokenRef.current?.();
+
+			if (!claims?.sub || !idToken) {
+				throw new Error("Missing claims or ID token during user provisioning");
+			}
+
+			await upsertUser({
+				authToken: idToken,
+				name: (claims as { name?: string }).name || claims.sub,
+				avatar: (claims as { picture?: string }).picture,
+				signInMethod: "logto",
+			});
+		} catch (error) {
+			logAuthEvent("auth_provision_failed", {
+				logtoId,
+				error: errorMessage(error),
+			});
+			if (sessionEpochRef.current === epoch) setAccountSetup("failed");
 		}
+	}, [logtoId, upsertUser]);
+
+	useEffect(() => {
+		if (authFailureReason) return;
 
 		if (
 			!AuthFlow.shouldAttemptProvisioning({
@@ -567,54 +593,40 @@ function useAuthClient() {
 				lastProvisioningAttemptLogtoId: lastProvisioningAttemptRef.current,
 			})
 		) {
-			setIsProvisioningUser(false);
 			return;
 		}
 
-		lastProvisioningAttemptRef.current = logtoId!;
-		setIsProvisioningUser(true);
-
-		let cancelled = false;
-		void (async () => {
-			try {
-				const claims = await getIdTokenClaimsRef.current?.();
-				const idToken = await getIdTokenRef.current?.();
-
-				if (!claims?.sub || !idToken) {
-					throw new Error(
-						"Missing claims or ID token during user provisioning",
-					);
-				}
-
-				await upsertUser({
-					authToken: idToken,
-					name: (claims as { name?: string }).name || claims.sub,
-					avatar: (claims as { picture?: string }).picture,
-					signInMethod: "logto",
-				});
-			} catch (error) {
-				logAuthEvent("auth_provision_failed", {
-					logtoId,
-					error: errorMessage(error),
-				});
-			} finally {
-				if (!cancelled) {
-					setIsProvisioningUser(false);
-				}
-			}
-		})();
-
-		return () => {
-			cancelled = true;
-		};
+		lastProvisioningAttemptRef.current = logtoId;
+		void createAccount();
 	}, [
 		authFailureReason,
 		convexSessionToken,
+		createAccount,
 		stableConvexUser,
 		isAuthenticated,
 		logtoId,
-		upsertUser,
 	]);
+
+	const retryAccountSetup = useCallback(() => {
+		setAccountSetup("retrying");
+		void createAccount();
+	}, [createAccount]);
+
+	const isAwaitingAccount =
+		isAuthenticated &&
+		!authFailureReason &&
+		!!convexSessionToken &&
+		stableConvexUser === null &&
+		accountSetup !== "failed";
+
+	useEffect(() => {
+		if (!isAwaitingAccount) return;
+		const timeout = window.setTimeout(() => {
+			setAccountSetup("failed");
+		}, ACCOUNT_SETUP_TIMEOUT_MS);
+
+		return () => window.clearTimeout(timeout);
+	}, [isAwaitingAccount]);
 
 	useEffect(() => {
 		if (!authFailureReason || recoveryTriggeredRef.current) return;
@@ -664,8 +676,6 @@ function useAuthClient() {
 	}, [authFailureReason, clearLocalAuthState, origin]);
 
 	const userRole: UserRole = (stableConvexUser?.role as UserRole) ?? "Member";
-	const hasProvisioningAttempt =
-		!!logtoId && lastProvisioningAttemptRef.current === logtoId;
 	const { isAuthResolved, isLoading } = AuthFlow.resolveState({
 		logtoLoading,
 		isAuthenticated,
@@ -673,8 +683,7 @@ function useAuthClient() {
 		accessToken,
 		convexSessionToken,
 		convexUser: stableConvexUser,
-		isProvisioningUser,
-		hasProvisioningAttempt,
+		accountSetupFailed: accountSetup === "failed",
 		authFailureReason,
 	});
 
@@ -683,7 +692,7 @@ function useAuthClient() {
 			isAuthenticated,
 			isLoading,
 			isAuthResolved,
-			isProvisioningUser,
+			accountSetup,
 			authFailureReason,
 			user: stableConvexUser ?? null,
 			userRole,
@@ -698,9 +707,11 @@ function useAuthClient() {
 				void triggerSignIn();
 			},
 			signOut: () => performSignOut(),
+			retryAccountSetup,
 		}),
 		[
 			accessToken,
+			accountSetup,
 			authFailureReason,
 			convexSessionExpiresAt,
 			convexSessionToken,
@@ -711,9 +722,9 @@ function useAuthClient() {
 			isAuthenticated,
 			isAuthResolved,
 			isLoading,
-			isProvisioningUser,
 			logtoId,
 			performSignOut,
+			retryAccountSetup,
 			triggerSignIn,
 			userRole,
 		],
