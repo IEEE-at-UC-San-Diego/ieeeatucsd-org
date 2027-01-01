@@ -1,0 +1,28 @@
+{
+  "spec": "GoogleCalendarSync.tla",
+  "findings": {
+    "CancelledEventHasRemovalQueued": "Harm: a cancelled or deleted event stays on the Google calendars for good, and no later sync removes it.",
+    "AlreadyDeletedCopyNeverFailsSync": "Harm: every hourly sync fails from then on, so no cancelled event leaves the calendars."
+  },
+  "repaired": {
+    "KeepRemovedWhileClearing": "TRUE",
+    "AcceptAlreadyDeleted": "TRUE"
+  },
+  "broken": [
+    {
+      "name": "delete ignores the IDs the run read as live",
+      "set": { "IgnoreProtectedIds": "TRUE" },
+      "fails": "LiveEventsAreShownAfterSync"
+    },
+    {
+      "name": "the queue is cleared before Google is asked to delete",
+      "set": { "ClearBeforeDelete": "TRUE" },
+      "fails": "RemovalWaitsForGoogle"
+    },
+    {
+      "name": "internal events join the public list",
+      "set": { "SendInternalToPublic": "TRUE" },
+      "fails": "InternalEventsStayPrivate"
+    }
+  ]
+}

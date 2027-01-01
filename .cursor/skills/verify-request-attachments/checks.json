@@ -1,0 +1,28 @@
+{
+  "spec": "RequestAttachments.tla",
+  "findings": {
+    "SubmittedRequestHasEveryUpload": "Harm: the request is submitted without an invoice or room booking the officer attached, and nobody is told.",
+    "ListedItemsStay": "Harm: an invoice the officer entered disappears from the request with no message.",
+    "RemovedItemsStayRemoved": "Harm: a room booking file or invoice the officer removed comes back and is submitted.",
+    "FilesStayInTheirRequest": "Harm: an invoice or room booking from one event is filed under another, in place of that event's own.",
+    "FailedUploadIsShown": "Harm: the officer believes a file is attached when its upload failed."
+  },
+  "repaired": {
+    "WaitForUploads": "TRUE",
+    "AddToCurrentList": "TRUE",
+    "DropResultsOfOtherRequests": "TRUE",
+    "ShowEveryFailure": "TRUE"
+  },
+  "broken": [
+    {
+      "name": "a second upload can start while the first one runs",
+      "set": { "AllowSecondUpload": "TRUE" },
+      "fails": "NoUploadIsSuperseded"
+    },
+    {
+      "name": "a failed storage upload still adds an invoice",
+      "set": { "ListFailedUploads": "TRUE" },
+      "fails": "ListedFilesAreStored"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "spec": "RequestWizard.tla",
+  "findings": {
+    "FailedSubmitChangesNothing": "Harm: an officer is told the submit failed while their edits are already on the event, which may be public by then."
+  },
+  "repaired": { "SubmitInOneCall": "TRUE" },
+  "broken": [
+    {
+      "name": "Next ignores the step checks",
+      "set": { "SkipStepChecks": "TRUE" },
+      "fails": "SubmitPassesEveryCheck"
+    },
+    {
+      "name": "Submit works while a submit is in flight",
+      "set": { "SubmitWhilePending": "TRUE" },
+      "fails": "OneRequestPerWizard"
+    },
+    {
+      "name": "a finished save marks later edits as saved",
+      "set": { "MarkLaterEditsSaved": "TRUE" },
+      "fails": "EditsAreNotDroppedSilently"
+    }
+  ]
+}
