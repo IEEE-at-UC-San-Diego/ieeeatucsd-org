@@ -1,5 +1,7 @@
 import { api } from "@convex/_generated/api";
+import { UserRoleAssignment } from "@convex/userRoleAssignment";
 import { createFileRoute } from "@tanstack/react-router";
+import { ConvexError } from "convex/values";
 import {
 	AlertCircle,
 	CheckCircle,
@@ -84,17 +86,13 @@ export const Route = createFileRoute("/_dashboard/onboarding")({
 
 const OFFICER_ROLES = ["General Officer", "Executive Officer"] as const;
 
-const ALL_ROLES = [
-	"Member",
-	"General Officer",
-	"Executive Officer",
-	"Member at Large",
-	"Past Officer",
-	"Sponsor",
-	"Administrator",
-] as const;
-
 const TEAMS = ["Internal", "Events", "Projects"] as const;
+
+function refusalReason(error: unknown) {
+	return error instanceof ConvexError && typeof error.data === "string"
+		? error.data
+		: null;
+}
 
 type PositionField = { id: string; value: string };
 
@@ -226,7 +224,8 @@ function OnboardingPage() {
 
 function InvitationFlowTab({ logtoId }: { logtoId: string | null }) {
 	const formId = useId();
-	const { getAuthHeaders } = useAuth();
+	const { getAuthHeaders, userRole } = useAuth();
+	const offeredRoles = UserRoleAssignment.assignableRoles({ role: userRole });
 	const createInvitation = useAuthedMutation(api.officerInvitations.create);
 
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -381,7 +380,8 @@ function InvitationFlowTab({ logtoId }: { logtoId: string | null }) {
 			resetForm();
 		} catch (error: any) {
 			toast.error(
-				error.message ||
+				refusalReason(error) ||
+					error.message ||
 					"Failed to send invitation. Check your connection and try again.",
 			);
 		} finally {
@@ -445,7 +445,7 @@ function InvitationFlowTab({ logtoId }: { logtoId: string | null }) {
 									<SelectValue placeholder="Select role" />
 								</SelectTrigger>
 								<SelectContent>
-									{ALL_ROLES.map((r) => (
+									{offeredRoles.map((r) => (
 										<SelectItem key={r} value={r}>
 											{r}
 										</SelectItem>
@@ -1730,9 +1730,10 @@ function PendingInvitationsTab({ logtoId }: { logtoId: string | null }) {
 			}
 
 			toast.success(`Invitation resent to ${inv.name}`);
-		} catch {
+		} catch (error) {
 			toast.error(
-				`Failed to resend invitation to ${inv.name}. Check your connection and try again.`,
+				refusalReason(error) ||
+					`Failed to resend invitation to ${inv.name}. Check your connection and try again.`,
 			);
 		} finally {
 			setResendingId(null);

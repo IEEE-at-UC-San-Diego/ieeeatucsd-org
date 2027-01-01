@@ -1,8 +1,14 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import {
+  assertOfficerCanReissue,
+  findInvitedUser,
+  inviterCanGiveRole,
+} from "./officerInvitationAuthority";
 import { requireAdminAccess } from "./permissions";
+import { UserRoleAssignment } from "./userRoleAssignment";
 import {
   assertInvitationServerWriter,
   expiredInvitationFailure,
@@ -68,10 +74,7 @@ async function grantInvitationRole(
   now: number,
 ) {
   const normalizedEmail = invitation.email.trim().toLowerCase();
-  const existingUser = await ctx.db
-    .query("users")
-    .withIndex("by_email", (q) => q.eq("email", normalizedEmail))
-    .first();
+  const existingUser = await findInvitedUser(ctx, normalizedEmail);
 
   if (existingUser) {
     await ctx.db.patch(existingUser._id, {
@@ -164,6 +167,12 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const admin = await requireAdminAccess(ctx, args.logtoId, args.authToken);
+    const invitedUser = await findInvitedUser(ctx, args.email);
+    UserRoleAssignment.assertCanAssign({
+      actor: admin,
+      role: args.role,
+      target: invitedUser ?? undefined,
+    });
     const adminId = admin.logtoId ?? admin.authUserId ?? "";
     const now = Date.now();
     const { logtoId, authToken, ...data } = args;
@@ -192,7 +201,7 @@ export const updateStatus = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    await requireAdminAccess(ctx, args.logtoId, args.authToken);
+    const officer = await requireAdminAccess(ctx, args.logtoId, args.authToken);
     const invitation = await ctx.db.get(args.id);
     if (!invitation) throw new Error("Invitation not found");
 
@@ -208,6 +217,7 @@ export const updateStatus = mutation({
     );
     if (result.stamp) {
       if (result.stamp.grantRole) {
+        await assertOfficerCanReissue(ctx, officer, invitation);
         await grantInvitationRole(ctx, invitation, invitation.position, now);
       }
       await ctx.db.patch(args.id, stampPatch(result.stamp));
@@ -256,6 +266,12 @@ export const acceptPublic = mutation({
     const selectedPosition = args.selectedPosition?.trim() || invitation.position;
     if (!offeredPositions.includes(selectedPosition)) {
       throw new Error("Selected position is not part of this invitation");
+    }
+
+    if (!(await inviterCanGiveRole(ctx, invitation))) {
+      throw new ConvexError(
+        "The person who sent this invitation can't give you this role. Contact IEEE at UCSD leadership to request a new one.",
+      );
     }
 
     await grantInvitationRole(ctx, invitation, selectedPosition, now);
@@ -381,7 +397,7 @@ export const updateGoogleGroup = mutation({
 export const resend = mutation({
   args: { logtoId: v.string(), authToken: v.string(), id: v.id("officerInvitations") },
   handler: async (ctx, args) => {
-    await requireAdminAccess(ctx, args.logtoId, args.authToken);
+    const officer = await requireAdminAccess(ctx, args.logtoId, args.authToken);
     const invitation = await ctx.db.get(args.id);
     if (!invitation) throw new Error("Invitation not found");
     const now = Date.now();
@@ -392,6 +408,7 @@ export const resend = mutation({
     );
     if (result.stamp) await ctx.db.patch(args.id, stampPatch(result.stamp));
     if (!result.ok) throw new Error(result.error ?? "Illegal invitation transition");
+    await assertOfficerCanReissue(ctx, officer, invitation);
     await ctx.db.patch(args.id, {
       resentAt: now,
       lastSentAt: now,

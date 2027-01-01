@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { UserRole } from "./permissions";
 
 export const ASSIGNABLE_USER_ROLES = [
@@ -34,30 +34,47 @@ export type RoleAssignmentTarget = {
 };
 
 /**
- * Shared role-assignment rules for `users.updateRole` and
- * `users.createPlaceholder`. Executive Officers may administer members and
- * officers, but they cannot mint or modify Administrator accounts.
+ * Shared role-assignment rules for `users.updateRole`,
+ * `users.createPlaceholder` and officer invitations. Executive Officers may
+ * administer members and officers, but they cannot mint or modify
+ * Administrator accounts.
  */
 export class UserRoleAssignment {
-  static assertCanAssign(args: {
+  /** Callers check first that the actor has admin access. */
+  static refusal(args: {
     actor: RoleAssignmentActor;
     role: string;
     target?: RoleAssignmentTarget;
-  }) {
+  }): string | null {
     if (args.actor.role !== "Executive Officer") {
-      return;
+      return null;
     }
 
     if (args.target?.role === "Administrator") {
-      throw new Error("Executive Officers cannot modify Administrator accounts");
+      return "Executive Officers cannot modify Administrator accounts";
     }
 
     if (args.target?._id && args.actor._id && args.target._id === args.actor._id) {
-      throw new Error("Executive Officers cannot change their own role");
+      return "Executive Officers cannot change their own role";
     }
 
     if (args.role === "Administrator") {
-      throw new Error("Only Administrators can assign the Administrator role");
+      return "Only Administrators can assign the Administrator role";
     }
+
+    return null;
+  }
+
+  static assertCanAssign(
+    args: Parameters<typeof UserRoleAssignment.refusal>[0],
+  ) {
+    const refusal = UserRoleAssignment.refusal(args);
+    if (refusal) throw new ConvexError(refusal);
+  }
+
+  static assignableRoles(actor: RoleAssignmentActor) {
+    return ASSIGNABLE_USER_ROLES.filter(
+      (role) => UserRoleAssignment.refusal({ actor, role }) === null,
+    );
   }
 }
