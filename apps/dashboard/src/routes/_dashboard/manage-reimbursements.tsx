@@ -1,5 +1,7 @@
 import { api } from "@convex/_generated/api";
+import type { Doc } from "@convex/_generated/dataModel";
 import { createFileRoute } from "@tanstack/react-router";
+import { ConvexError } from "convex/values";
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -33,10 +35,12 @@ import {
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useConfirm } from "@/components/dashboard/ConfirmDialog";
 import {
 	DashboardPage,
 	PageHeader,
 } from "@/components/dashboard/DashboardPage";
+import { PaymentOfficerNotice } from "@/components/manage-reimbursements/PaymentOfficerNotice";
 import {
 	MobileDataList,
 	MobileDataListItem,
@@ -99,6 +103,12 @@ import {
 import { sendNotification } from "@/lib/send-notification";
 import { cn } from "@/lib/utils";
 
+function officerMessage(error: unknown, fallback: string): string {
+	return error instanceof ConvexError && typeof error.data === "string"
+		? error.data
+		: fallback;
+}
+
 function formatAuditAction(action: string): {
 	label: string;
 	description: string;
@@ -136,6 +146,18 @@ function formatAuditAction(action: string): {
 			label: "Marked as Paid",
 			description: "Payment has been processed",
 			color: "bg-ds-green-700",
+			icon: DollarSign,
+		},
+		payment_started: {
+			label: "Payment Started",
+			description: "An officer started sending the payment",
+			color: "bg-ds-purple-700",
+			icon: DollarSign,
+		},
+		payment_taken_over: {
+			label: "Payment Taken Over",
+			description: "Another officer took over sending the payment",
+			color: "bg-ds-purple-700",
 			icon: DollarSign,
 		},
 		payment_details_added: {
@@ -239,6 +261,7 @@ function ManageReimbursementsPage() {
 	const { hasAdminAccess, logtoId, user, getAuthHeaders, isLoading } =
 		usePermissions();
 	const isMobile = useIsMobile();
+	const confirm = useConfirm();
 	const { setHideTabBar } = useMobileShell();
 	const aiEnabled = user?.aiFeaturesEnabled !== false;
 	const reimbursements = useAuthedQuery(
@@ -246,6 +269,7 @@ function ManageReimbursementsPage() {
 		logtoId ? { logtoId } : "skip",
 	);
 	const updateStatus = useAuthedMutation(api.reimbursements.updateStatus);
+	const startPayment = useAuthedMutation(api.reimbursements.startPayment);
 	const updatePaymentDetails = useAuthedMutation(
 		api.reimbursements.updatePaymentDetails,
 	);
@@ -735,9 +759,12 @@ function ManageReimbursementsPage() {
 			}
 			flushSync(() => dispatchPaidModal({ type: "close" }));
 			handleBackToList();
-		} catch {
+		} catch (error) {
 			toast.error(
-				"Failed to mark as paid. Check your connection and try again.",
+				officerMessage(
+					error,
+					"Failed to mark as paid. Check your connection and try again.",
+				),
 			);
 			dispatchPaidModal({ type: "submitFailed" });
 		}
@@ -755,6 +782,25 @@ function ManageReimbursementsPage() {
 
 	const handleBackToList = () => {
 		navigate({ search: (prev) => ({ ...prev, id: undefined }) });
+	};
+
+	const handleStartPayment = async (
+		id: Doc<"reimbursements">["_id"],
+		takeOverFrom?: { officerId: string; since: number },
+	) => {
+		startPendingAction(id, "startPayment");
+		try {
+			await startPayment({ id, takeOverFrom });
+		} catch (error) {
+			toast.error(
+				officerMessage(
+					error,
+					"Failed to start the payment. Check your connection and try again.",
+				),
+			);
+		} finally {
+			settlePendingAction(id);
+		}
 	};
 
 	const openPaidModal = (reimbursementId: string) =>
@@ -870,6 +916,31 @@ function ManageReimbursementsPage() {
 	if (selectedReimbursement) {
 		const reviewStep = getReviewStep(selectedReimbursement);
 		const pendingAction = pendingActions[selectedReimbursement._id];
+		const { paymentOfficer } = selectedReimbursement;
+		const otherPaymentOfficer =
+			paymentOfficer && paymentOfficer.officerId !== logtoId
+				? paymentOfficer
+				: null;
+		const handleTakeOver = async () => {
+			if (!otherPaymentOfficer) return;
+			const { officerId, officerName, since } = otherPaymentOfficer;
+			const confirmed = await confirm({
+				title: "Take over this payment?",
+				description: `${officerName} may have sent the money already. Check with them first, so ${selectedReimbursement.submittedByName} isn’t paid twice.`,
+				confirmLabel: "Take Over Payment",
+			});
+			if (!confirmed) return;
+			await handleStartPayment(selectedReimbursement._id, { officerId, since });
+		};
+		const paymentOfficerNotice = otherPaymentOfficer && (
+			<PaymentOfficerNotice
+				paid={selectedReimbursement.status === "paid"}
+				officerName={otherPaymentOfficer.officerName}
+				since={otherPaymentOfficer.since}
+				isTakingOver={pendingAction === "startPayment"}
+				onTakeOver={() => void handleTakeOver()}
+			/>
+		);
 		const paidModalView =
 			paidModal.status === "closed" ? paidModal.previous : paidModal;
 		const isPaidModalBusy =
@@ -961,13 +1032,16 @@ function ManageReimbursementsPage() {
 					</div>
 				</div>
 
+				{reviewStep === "markPaid" && paymentOfficerNotice}
+
 				{/* Split Pane Content */}
 				<div className="flex-1 flex overflow-hidden">
 					{/* Left Panel (5/12) */}
 					<div className="w-5/12 flex flex-col border-r border-border bg-background overflow-y-auto">
 						<div className="p-6 space-y-8">
 							{/* Actions Section */}
-							{reviewStep !== "none" && (
+							{(reviewStep === "approveOrDecline" ||
+								(reviewStep === "markPaid" && !otherPaymentOfficer)) && (
 								<section className="border-b border-border pb-6 space-y-3">
 									<h3 className="text-xs font-medium text-muted-foreground">
 										Actions
@@ -1001,17 +1075,43 @@ function ManageReimbursementsPage() {
 												</Button>
 											</>
 										)}
-										{reviewStep === "markPaid" && (
-											<Button
-												size="sm"
-												onClick={() => openPaidModal(selectedReimbursement._id)}
-												className="bg-ds-purple-700 hover:bg-ds-purple-800"
-											>
-												<DollarSign className="h-4 w-4 mr-1" />
-												Mark as Paid
-											</Button>
-										)}
+										{reviewStep === "markPaid" &&
+											(paymentOfficer ? (
+												<Button
+													size="sm"
+													onClick={() =>
+														openPaidModal(selectedReimbursement._id)
+													}
+													className="bg-ds-purple-700 hover:bg-ds-purple-800"
+												>
+													<DollarSign className="h-4 w-4 mr-1" />
+													Mark as Paid
+												</Button>
+											) : (
+												<Button
+													size="sm"
+													onClick={() =>
+														void handleStartPayment(selectedReimbursement._id)
+													}
+													disabled={pendingAction !== undefined}
+													className="bg-ds-purple-700 hover:bg-ds-purple-800"
+												>
+													{pendingAction === "startPayment" ? (
+														<Loader2 className="h-4 w-4 animate-spin mr-1" />
+													) : (
+														<DollarSign className="h-4 w-4 mr-1" />
+													)}
+													Start Payment
+												</Button>
+											))}
 									</div>
+									{reviewStep === "markPaid" && (
+										<p className="text-xs leading-5 text-pretty text-muted-foreground">
+											{paymentOfficer
+												? `You started this payment ${formatDateTime(paymentOfficer.since)}. Send the money, then mark it as paid.`
+												: "Start the payment before you send the money, so no other officer sends it too."}
+										</p>
+									)}
 								</section>
 							)}
 
@@ -1278,6 +1378,14 @@ function ManageReimbursementsPage() {
 														selectedReimbursement.paymentDetails.paymentDate,
 													)}
 												</p>
+											</div>
+										)}
+										{paymentOfficer && (
+											<div className="space-y-0.5">
+												<p className="text-xs font-medium text-tone-success">
+													Paid By
+												</p>
+												<p className="text-sm">{paymentOfficer.officerName}</p>
 											</div>
 										)}
 										{selectedReimbursement.paymentDetails.memo && (
@@ -1583,7 +1691,7 @@ function ManageReimbursementsPage() {
 								onClick={
 									isReviewingPayment ? handleConfirmPayment : handleProcessProof
 								}
-								disabled={isPaidModalBusy}
+								disabled={isPaidModalBusy || otherPaymentOfficer !== null}
 								className={cn(
 									"h-11 flex-1 sm:h-9 sm:flex-none",
 									paidModalView?.status === "extracting"
@@ -1603,6 +1711,11 @@ function ManageReimbursementsPage() {
 						</div>
 					}
 				>
+					{paymentOfficerNotice && (
+						<div className="mb-4 overflow-hidden rounded-md border border-b-0 border-ds-amber-400">
+							{paymentOfficerNotice}
+						</div>
+					)}
 					{paymentReview ? (
 						<div className="flex flex-col gap-6 md:flex-row">
 							{/* Left: Inputs */}
@@ -1971,6 +2084,9 @@ function ManageReimbursementsPage() {
 										const totalAmt = calculateTotalAmount(r);
 										const reviewStep = getReviewStep(r);
 										const pendingAction = pendingActions[r._id];
+										const heldByOther =
+											r.paymentOfficer !== undefined &&
+											r.paymentOfficer.officerId !== logtoId;
 
 										return (
 											<TableRow
@@ -2078,7 +2194,7 @@ function ManageReimbursementsPage() {
 																</Button>
 															</>
 														)}
-														{reviewStep === "markPaid" && (
+														{reviewStep === "markPaid" && !heldByOther && (
 															<Button
 																variant="ghost"
 																size="sm"
@@ -2086,10 +2202,19 @@ function ManageReimbursementsPage() {
 																onClick={(e) => {
 																	e.stopPropagation();
 																	handleViewDetails(r);
-																	openPaidModal(r._id);
+																	if (r.paymentOfficer) openPaidModal(r._id);
+																	else void handleStartPayment(r._id);
 																}}
-																title="Mark as Paid"
-																aria-label={`Mark ${r.title} as paid`}
+																title={
+																	r.paymentOfficer
+																		? "Mark as Paid"
+																		: "Start Payment"
+																}
+																aria-label={
+																	r.paymentOfficer
+																		? `Mark ${r.title} as paid`
+																		: `Start payment for ${r.title}`
+																}
 															>
 																<DollarSign className="h-4 w-4" />
 															</Button>

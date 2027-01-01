@@ -23,7 +23,7 @@ export function getReviewStep(
 	}
 }
 
-export type PendingReviewAction = "approve" | "decline";
+export type PendingReviewAction = "approve" | "decline" | "startPayment";
 
 export type PendingReviewActions = Readonly<
 	Record<string, PendingReviewAction>
