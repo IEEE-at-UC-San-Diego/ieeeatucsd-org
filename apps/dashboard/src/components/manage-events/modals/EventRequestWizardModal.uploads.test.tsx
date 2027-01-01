@@ -174,7 +174,7 @@ describe.each(KINDS)("$kind uploads in the event request form", (kind) => {
 		await openReview();
 
 		const waiting = screen.getByRole<HTMLButtonElement>("button", {
-			name: "Waiting for Upload…",
+			name: "Uploading…",
 		});
 		expect(waiting.disabled).toBe(true);
 		expect(screen.getByText(/You can submit when/)).toBeTruthy();
@@ -214,9 +214,9 @@ describe.each(KINDS)("$kind uploads in the event request form", (kind) => {
 		await startUpload(kind);
 		await click("Next");
 		await click("Back");
-		expect(
-			screen.getByLabelText<HTMLInputElement>(kind.picker).disabled,
-		).toBe(true);
+		expect(screen.getByLabelText<HTMLInputElement>(kind.picker).disabled).toBe(
+			true,
+		);
 	});
 
 	it("asks before closing during an upload, and never files it under the next request", async () => {

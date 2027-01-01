@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "@/components/dashboard/ConfirmDialog";
 import type { Invoice } from "../types";
 import { FundingSection } from "./FundingSection";
+import { invoiceFromUpload } from "./invoiceUploadState";
+import { useInvoiceUpload } from "./useInvoiceUpload";
 
 const PDF_BYTES = new Uint8Array([
 	0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a,
@@ -59,9 +61,20 @@ function installStorage() {
 }
 
 function renderInvoices(generateUploadUrl: () => Promise<string>) {
-	const onChange = vi.fn();
+	const onUploaded = vi.fn();
 	function Harness() {
 		const [invoices, setInvoices] = useState<Invoice[]>([]);
+		const upload = useInvoiceUpload({
+			generateUploadUrl,
+			parseWithAI: false,
+			onFinished: ({ storageId, parsed }) => {
+				onUploaded(storageId);
+				setInvoices((list) => [
+					...list,
+					invoiceFromUpload("invoice", storageId, parsed),
+				]);
+			},
+		});
 		return (
 			<FundingSection
 				aiEnabled={false}
@@ -70,11 +83,9 @@ function renderInvoices(generateUploadUrl: () => Promise<string>) {
 					asFundingRequired: false,
 					invoices,
 				}}
-				onChange={(patch) => {
-					onChange(patch);
-					if (patch.invoices) setInvoices(patch.invoices);
-				}}
-				generateUploadUrl={generateUploadUrl}
+				onChange={() => {}}
+				onInvoicesChange={setInvoices}
+				upload={upload}
 			/>
 		);
 	}
@@ -83,7 +94,7 @@ function renderInvoices(generateUploadUrl: () => Promise<string>) {
 			<Harness />
 		</ConfirmProvider>,
 	);
-	return { onChange };
+	return { onUploaded };
 }
 
 describe("invoice PDF upload", () => {
@@ -98,7 +109,7 @@ describe("invoice PDF upload", () => {
 		const generateUploadUrl = vi.fn(
 			async () => "http://127.0.0.1:3210/api/storage/upload?token=t",
 		);
-		const { onChange } = renderInvoices(generateUploadUrl);
+		const { onUploaded } = renderInvoices(generateUploadUrl);
 		const file = new File([PDF_BYTES], "invoice.pdf", { type: "" });
 
 		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
@@ -109,16 +120,12 @@ describe("invoice PDF upload", () => {
 		expect(screen.queryByText(/Failed to upload file/)).toBeNull();
 		expect(seen).toEqual(["application/pdf"]);
 		expect(generateUploadUrl).toHaveBeenCalledTimes(1);
-		expect(onChange).toHaveBeenCalledWith(
-			expect.objectContaining({
-				invoices: [expect.objectContaining({ invoiceFile: STORAGE_ID })],
-			}),
-		);
+		expect(onUploaded).toHaveBeenCalledWith(STORAGE_ID);
 	});
 
 	it("keeps a declared PDF content type", async () => {
 		const { seen } = installStorage();
-		const { onChange } = renderInvoices(
+		const { onUploaded } = renderInvoices(
 			async () => "http://127.0.0.1:3210/upload",
 		);
 		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
@@ -130,17 +137,13 @@ describe("invoice PDF upload", () => {
 		});
 		expect(await screen.findByText(/Invoice file attached/)).toBeTruthy();
 		expect(seen).toEqual(["application/pdf"]);
-		expect(onChange).toHaveBeenCalledWith(
-			expect.objectContaining({
-				invoices: [expect.objectContaining({ invoiceFile: STORAGE_ID })],
-			}),
-		);
+		expect(onUploaded).toHaveBeenCalledWith(STORAGE_ID);
 	});
 
 	it("refuses a file over 10MB before asking for an upload URL", async () => {
 		const { fetchMock } = installStorage();
 		const generateUploadUrl = vi.fn(async () => "http://127.0.0.1:3210/upload");
-		const { onChange } = renderInvoices(generateUploadUrl);
+		const { onUploaded } = renderInvoices(generateUploadUrl);
 		const huge = new File([PDF_BYTES], "huge.pdf", { type: "application/pdf" });
 		Object.defineProperty(huge, "size", { value: 10 * 1024 * 1024 + 1 });
 		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
@@ -149,12 +152,12 @@ describe("invoice PDF upload", () => {
 		expect(await screen.findByText(/too large/i)).toBeTruthy();
 		expect(generateUploadUrl).not.toHaveBeenCalled();
 		expect(fetchMock).not.toHaveBeenCalled();
-		expect(onChange).not.toHaveBeenCalled();
+		expect(onUploaded).not.toHaveBeenCalled();
 	});
 
 	it("shows the upload error when the upload URL cannot be issued", async () => {
 		installStorage();
-		const { onChange } = renderInvoices(async () => {
+		const { onUploaded } = renderInvoices(async () => {
 			throw new Error("User not found in database");
 		});
 		fireEvent.change(screen.getByLabelText("Upload invoice file"), {
@@ -170,6 +173,6 @@ describe("invoice PDF upload", () => {
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/Invoice file attached/)).toBeNull();
-		expect(onChange).not.toHaveBeenCalled();
+		expect(onUploaded).not.toHaveBeenCalled();
 	});
 });
