@@ -1,0 +1,35 @@
+{
+  "spec": "EventStatus.tla",
+  "steps": "PrintStep",
+  "findings": {
+    "StatusChangeSetsListing": "Harm: an officer unpublishes an event, is told it worked, and the event stays on the public website."
+  },
+  "repaired": { "RelistOnSameStatus": "TRUE" },
+  "broken": [
+    {
+      "name": "the status is written without the public listing",
+      "set": { "ListingWrittenSeparately": "TRUE" },
+      "fails": "ListingMatchesStatus"
+    },
+    {
+      "name": "updateStatus skips the admin check",
+      "set": { "SkipReviewerCheck": "TRUE" },
+      "fails": "OnlyAdminsDecide"
+    },
+    {
+      "name": "update publishes from any status",
+      "set": { "PublishFromAnyStatus": "TRUE" },
+      "fails": "PublicOnlyAfterApproval"
+    },
+    {
+      "name": "update and remove skip the owner and status check",
+      "set": { "SkipOwnerCheck": "TRUE" },
+      "fails": "MembersTouchOnlyTheirOpenRequests"
+    },
+    {
+      "name": "update unpublishes without queueing the calendar removal",
+      "set": { "ForgetCalendarOnUpdate": "TRUE" },
+      "fails": "LeavingTheListQueuesRemoval"
+    }
+  ]
+}

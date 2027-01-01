@@ -1,0 +1,25 @@
+{
+  "spec": "QuickDraft.tla",
+  "findings": {
+    "FailedSaveKeepsTypedWork": "Harm: the draft form has already closed when the save fails, so the officer types the event again.",
+    "LateSaveLeavesOtherFormsOpen": "Harm: the next draft closes while the officer is typing, and its details are gone.",
+    "ConvertedEditsAreNotDroppedSilently": "Harm: an officer who converts a draft and cancels loses their edits without being asked."
+  },
+  "repaired": {
+    "KeepFormUntilSaved": "TRUE",
+    "CloseOwnFormOnly": "TRUE",
+    "CarryUnsavedEdits": "TRUE"
+  },
+  "broken": [
+    {
+      "name": "Cancel closes a changed form without asking",
+      "set": { "SkipDiscardPrompt": "TRUE" },
+      "fails": "CancelAsksFirst"
+    },
+    {
+      "name": "a finished delete closes whichever event is open",
+      "set": { "DismissWhateverIsOpen": "TRUE" },
+      "fails": "DeleteClosesOnlyItsEvent"
+    }
+  ]
+}
