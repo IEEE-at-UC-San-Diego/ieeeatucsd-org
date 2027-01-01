@@ -5,6 +5,7 @@
  * the universal email template, then sends via Resend.
  */
 
+import type { Doc } from "@convex/_generated/dataModel";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionReference } from "convex/server";
 import { createConvexSessionToken } from "@/server/convex-session";
@@ -31,6 +32,15 @@ interface UserInfo {
 	email: string;
 }
 
+function getConvexUrl() {
+	return (
+		process.env.CONVEX_URL ||
+		process.env.VITE_CONVEX_URL ||
+		(import.meta as ImportMeta & { env?: Record<string, string | undefined> })
+			.env?.VITE_CONVEX_URL
+	);
+}
+
 /**
  * Look up a user's name and email from Convex by their logtoId.
  * Requires the authenticated officer caller's logtoId so Convex can enforce
@@ -41,11 +51,7 @@ export async function lookupUser(
 	callerLogtoId: string,
 ): Promise<UserInfo> {
 	try {
-		const url =
-			process.env.CONVEX_URL ||
-			process.env.VITE_CONVEX_URL ||
-			(import.meta as ImportMeta & { env?: Record<string, string | undefined> })
-				.env?.VITE_CONVEX_URL;
+		const url = getConvexUrl();
 		if (!url) return { name: "Unknown", email: "" };
 
 		const { token } = createConvexSessionToken({ sub: callerLogtoId });
@@ -63,6 +69,21 @@ export async function lookupUser(
 		console.error("[notifications] User lookup failed:", e);
 	}
 	return { name: "Unknown", email: "" };
+}
+
+/**
+ * List the reimbursement requests that the caller submitted, as Convex has them.
+ */
+export async function listOwnReimbursements(
+	callerLogtoId: string,
+): Promise<Doc<"reimbursements">[]> {
+	const url = getConvexUrl();
+	if (!url) throw new Error("Missing required env: CONVEX_URL");
+
+	const { token } = createConvexSessionToken({ sub: callerLogtoId });
+	const client = new ConvexHttpClient(url);
+	const fn = "reimbursements:listMine" as unknown as FunctionReference<"query">;
+	return await client.query(fn, { logtoId: callerLogtoId, authToken: token });
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────

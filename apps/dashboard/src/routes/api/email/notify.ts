@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireApiAuth } from "@/server/auth";
 import {
+	listOwnReimbursements,
 	lookupUser,
 	sendAuditRequest,
 	sendEventRequestEdited,
@@ -12,6 +13,13 @@ import {
 	sendReimbursementStatusChanged,
 	sendReimbursementSubmitted,
 } from "@/server/notifications";
+import type { UserRole } from "@/types/roles";
+
+const OFFICER_ROLES: UserRole[] = [
+	"Administrator",
+	"Executive Officer",
+	"General Officer",
+];
 
 /**
  * If submitterName/submitterEmail are missing but submittedBy (logtoId) is present,
@@ -33,6 +41,45 @@ async function resolveSubmitter(
 	};
 }
 
+/**
+ * Anyone who isn't an officer can announce only their own reimbursement request.
+ * The email comes from the saved request and profile, so `body` can pick which
+ * request it is about but not who receives it or what it says.
+ */
+async function notifyOwnSubmission(
+	body: Record<string, unknown>,
+	logtoId: string,
+	user: Record<string, unknown>,
+) {
+	const reimbursement =
+		body.type === "reimbursement_submitted"
+			? (await listOwnReimbursements(logtoId)).find(
+					(r) => r._id === body.reimbursementId && r.status === "submitted",
+				)
+			: undefined;
+	if (!reimbursement) {
+		return new Response(JSON.stringify({ error: "Insufficient permissions" }), {
+			status: 403,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+
+	await sendReimbursementSubmitted({
+		reimbursementId: reimbursement._id,
+		title: reimbursement.title,
+		totalAmount: reimbursement.totalAmount,
+		department: reimbursement.department,
+		paymentMethod: reimbursement.paymentMethod,
+		additionalInfo: reimbursement.additionalInfo,
+		submitterName: user.name as string,
+		submitterEmail: user.email as string,
+	});
+	return new Response(
+		JSON.stringify({ success: true, message: "Notification sent" }),
+		{ status: 200, headers: { "Content-Type": "application/json" } },
+	);
+}
+
 async function handle({ request }: { request: Request }) {
 	try {
 		if (request.method !== "POST") {
@@ -42,11 +89,12 @@ async function handle({ request }: { request: Request }) {
 			});
 		}
 
-		const authResult = await requireApiAuth(request, {
-			requiredRoles: ["Administrator", "Executive Officer", "General Officer"],
-		});
+		const authResult = await requireApiAuth(request);
 		if (authResult instanceof Response) return authResult;
-		const { body: rawBody, logtoId } = authResult;
+		const { body: rawBody, logtoId, user } = authResult;
+		if (!user.role || !OFFICER_ROLES.includes(user.role)) {
+			return await notifyOwnSubmission(rawBody, logtoId, user);
+		}
 		const type = rawBody.type as string;
 
 		if (!type) {
