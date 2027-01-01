@@ -49,7 +49,7 @@ git diff --stat b54e8d74e41abb4494e5793594eeb0e679db15a4 HEAD -- \
   apps/dashboard/convex/crons.ts
 ```
 
-If Git does not know the commit, a squash merge left it out of `main`. Run `git fetch origin refs/pull/PRNUM/head` first.
+If Git does not know the commit, a squash merge left it out of `main`. Run `git fetch origin refs/pull/162/head` first.
 
 Your change touches the verified code when it edits one of these functions, moves one of them, or adds another writer of the same state.
 
