@@ -91,7 +91,12 @@ function withConstants(config, set) {
 function runTlc({ jar, scratch, module, index, config }) {
   const name = `run-${index}.cfg`;
   writeFileSync(join(scratch, name), configText(config));
+  // TLC unpacks its standard modules here and deletes them on exit, so parallel
+  // runs cannot share a folder.
+  const temp = join(scratch, `temp-${index}`);
+  mkdirSync(temp);
   const args = [
+    `-Djava.io.tmpdir=${temp}`,
     "-XX:+UseParallelGC",
     "-cp",
     jar,
@@ -112,7 +117,7 @@ function runTlc({ jar, scratch, module, index, config }) {
       (error, stdout) => {
         const code = error ? error.code : 0;
         const broken = stdout.match(/Invariant (\w+) is violated/)?.[1];
-        const states = stdout.match(/([\d,]+) distinct states found/)?.[1];
+        const states = stdout.match(/^\d+ states generated, (\d+) distinct states found/m)?.[1];
         const steps = [...stdout.matchAll(/^State \d+: <(\w+) line/gm)].map(([, action]) => action);
         if (code !== 0 && !(code === TLC_INVARIANT_BROKEN && broken)) {
           done({ crashed: stdout.slice(-3000) || String(error) });
