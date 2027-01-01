@@ -186,7 +186,7 @@ describe("scheduledSync removals", () => {
     for (const event of ["refused", "other"]) deployment.cancel(event);
     deployment.refusedDeletes.add(`private ${googleId("refused")}`);
 
-    await expect(deployment.sync()).rejects.toThrow("1 of 4 removals failed");
+    await expect(deployment.sync()).rejects.toThrow("removals failed and stay queued: 1");
     expect(deployment.shown("refused")).toEqual(["private"]);
     expect(deployment.shown("other")).toEqual([]);
     expect(deployment.queued("refused")).toEqual(["private"]);
