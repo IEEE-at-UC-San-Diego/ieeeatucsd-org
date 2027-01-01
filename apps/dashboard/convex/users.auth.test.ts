@@ -221,6 +221,50 @@ describe("UserAuth.upsertFromAuth", () => {
   });
 });
 
+describe("UserAuth.applyVerifiedAuthUpsert with an accepted invitation", () => {
+  async function signInAfter(role: string, inviter: Record<string, unknown>) {
+    const db = createMockDb([officerUser(inviter)]);
+    await db.insert("officerInvitations", {
+      email: "new@example.com",
+      name: "New Person",
+      role,
+      position: "Webmaster",
+      status: "accepted",
+      invitedBy: "logto|officer",
+      expiresAt: Date.now() + 1_000,
+      acceptedAt: Date.now(),
+    });
+    await UserAuth.applyVerifiedAuthUpsert({ db } as never, {
+      logtoId: "logto|new",
+      email: "new@example.com",
+      name: "New Person",
+    });
+    return db._tables.users.find((user) => user.logtoId === "logto|new");
+  }
+
+  it.each([
+    ["Administrator", { role: "Executive Officer" }],
+    ["General Officer", { role: "Past Officer" }],
+    ["Administrator", { role: "Administrator", status: "suspended" }],
+  ])("joins as a Member when %s was offered by %o", async (role, inviter) => {
+    const user = await signInAfter(role, inviter);
+    expect(user?.role).toBe("Member");
+    expect(user).not.toHaveProperty("position");
+    expect(user).not.toHaveProperty("invitedBy");
+  });
+
+  it.each([
+    ["Administrator", "Administrator"],
+    ["General Officer", "Executive Officer"],
+  ])("joins as %s when a current %s offered it", async (role, inviterRole) => {
+    expect(await signInAfter(role, { role: inviterRole })).toMatchObject({
+      role,
+      position: "Webmaster",
+      invitedBy: "logto|officer",
+    });
+  });
+});
+
 describe("users public query surface", () => {
   it("does not export an unauthenticated getUserInfo lookup", async () => {
     const usersModule = await import("./users");

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
 
 import { env } from "@/env";
 import { DEFAULT_DIRECT_ONBOARDING_EMAIL_TEMPLATE } from "@/lib/onboarding-template";
@@ -279,6 +280,9 @@ async function handlePost({ request }: { request: Request }) {
 			warnings,
 		});
 	} catch (error) {
+		if (error instanceof ConvexError && typeof error.data === "string") {
+			return json({ error: error.data }, 403);
+		}
 		console.error("Error accepting invitation:", error);
 		const message =
 			error instanceof Error ? error.message : "Internal server error";

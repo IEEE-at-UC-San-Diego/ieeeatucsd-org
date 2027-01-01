@@ -41,6 +41,7 @@ import type * as logs from "../logs.js";
 import type * as logtoIdentity from "../logtoIdentity.js";
 import type * as migrations_clearLegacyResumes from "../migrations/clearLegacyResumes.js";
 import type * as notifications from "../notifications.js";
+import type * as officerInvitationAuthority from "../officerInvitationAuthority.js";
 import type * as officerInvitationTransition from "../officerInvitationTransition.js";
 import type * as officerInvitations from "../officerInvitations.js";
 import type * as officerRejections from "../officerRejections.js";
@@ -96,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   logtoIdentity: typeof logtoIdentity;
   "migrations/clearLegacyResumes": typeof migrations_clearLegacyResumes;
   notifications: typeof notifications;
+  officerInvitationAuthority: typeof officerInvitationAuthority;
   officerInvitationTransition: typeof officerInvitationTransition;
   officerInvitations: typeof officerInvitations;
   officerRejections: typeof officerRejections;

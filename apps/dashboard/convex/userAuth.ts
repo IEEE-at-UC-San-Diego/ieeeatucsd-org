@@ -7,6 +7,7 @@ import { LogtoIdentity } from "./logtoIdentity";
 import { hasOfficerAccess, requireCurrentUser } from "./permissions";
 import type { AuthUpsertResult } from "./userProvisioning";
 import { buildAuthUpsertResult } from "./userProvisioning";
+import { inviterCanGiveRole } from "./officerInvitationAuthority";
 import { transitionOfficerInvitation } from "./officerInvitationTransition";
 
 export type VerifiedAuthUpsertArgs = {
@@ -185,7 +186,11 @@ export class UserAuth {
       );
     }
 
-    const acceptedInvitation = invitationMatches[0];
+    const [candidate] = invitationMatches;
+    const acceptedInvitation =
+      candidate && (await inviterCanGiveRole(ctx, candidate))
+        ? candidate
+        : undefined;
 
     if (acceptedInvitation && role === "Member") {
       const decision = transitionOfficerInvitation(

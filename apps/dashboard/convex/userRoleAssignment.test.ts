@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UserRoleAssignment } from "./userRoleAssignment";
+import { ASSIGNABLE_USER_ROLES, UserRoleAssignment } from "./userRoleAssignment";
 
 describe("UserRoleAssignment.assertCanAssign", () => {
   it("lets an Administrator assign Administrator", () => {
@@ -48,5 +48,19 @@ describe("UserRoleAssignment.assertCanAssign", () => {
         target: { role: "Member", _id: "users_member" },
       }),
     ).not.toThrow();
+  });
+});
+
+describe("UserRoleAssignment.assignableRoles", () => {
+  it("leaves Administrator out for an Executive Officer", () => {
+    expect(
+      UserRoleAssignment.assignableRoles({ role: "Executive Officer" }),
+    ).toEqual(ASSIGNABLE_USER_ROLES.filter((role) => role !== "Administrator"));
+  });
+
+  it("gives an Administrator every role", () => {
+    expect(
+      UserRoleAssignment.assignableRoles({ role: "Administrator" }),
+    ).toEqual(ASSIGNABLE_USER_ROLES);
   });
 });
